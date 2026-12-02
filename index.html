@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ассистент профориентолога • Аналитика и IT</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Golos Text & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- FontAwesome 6.5.1 Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <!-- Экспорт карточки памятки в PNG и одностраничный PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Генератор QR-кода для памятки клиента -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Golos Text"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            ui: {
+              bg: '#F4F5F8',
+              soft: '#F8F9FB',
+              dark: '#14151A',
+              darkCard: '#1E2028',
+              border: '#E4E7EC',
+              blue: '#0066FF',
+              blueHover: '#0052CC',
+              blueLight: '#EBF3FF',
+              lime: '#C4F626',
+              green: '#00B87C',
+              greenLight: '#E6F8F2',
+              purple: '#7B61FF',
+              purpleLight: '#F2EFFF'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="min-h-screen flex flex-col pb-16">
+
+  <!-- =====================================================================
+       1. ДВУХРЯДНАЯ ВЕРХНЯЯ STICKY-ШАПКА (NO-PRINT)
+       ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-ui-dark text-white border-b border-white/10 shadow-sm no-print">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 space-y-2.5">
+
+      <!-- Верхний ряд: Название, бейдж направления, имя клиента и кнопка сброса -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-xl bg-ui-blue text-white flex items-center justify-center font-bold text-xs shrink-0">
+            <i class="fa-solid fa-compass"></i>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-extrabold text-white text-sm sm:text-base tracking-tight">
+              Ассистент профориентолога
+            </span>
+            <span id="header-direction-badge" class="px-2.5 py-0.5 rounded-lg bg-white/10 text-slate-300 text-[11px] font-semibold">
+              Направление: Аналитика и IT
+            </span>
+          </div>
+        </div>
+
+        <!-- Правая группа: Поле «Имя клиента» + Кнопка «Начать заново» -->
+        <div class="flex items-center gap-2.5">
+          <div class="flex items-center gap-2 bg-ui-darkCard border border-white/15 focus-within:border-ui-lime rounded-xl px-3 py-1.5 transition-colors">
+            <i class="fa-regular fa-user text-slate-400 text-xs"></i>
+            <input
+              type="text"
+              id="client-name-input"
+              oninput="updateClientName(this.value)"
+              placeholder="Имя клиента"
+              autocomplete="off"
+              class="bg-transparent text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none w-28 sm:w-36 font-medium"
+            />
+          </div>
+
+          <button type="button" onclick="resetAllState()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-ui-darkCard hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 transition-all shrink-0">
+            <span>↺ Начать заново</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Нижний ряд: Полноширинная 5-этапная навигация ниже названия -->
+      <nav class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 bg-ui-darkCard p-1.5 rounded-xl border border-white/10" aria-label="Этапы консультации">
+        <button type="button" onclick="goToStep(0)" id="step-nav-0" class="px-2.5 py-2 rounded-lg text-xs font-medium transition-all text-center">
+          0. Сфера и гипотеза
+        </button>
+        <button type="button" onclick="goToStep(1)" id="step-nav-1" class="px-2.5 py-2 rounded-lg text-xs font-medium transition-all text-center">
+          1. Точка А: Опыт
+        </button>
+        <button type="button" onclick="goToStep(2)" id="step-nav-2" class="px-2.5 py-2 rounded-lg text-xs font-medium transition-all text-center">
+          2. Точка Б: Цели и доход
+        </button>
+        <button type="button" onclick="goToStep(3)" id="step-nav-3" class="px-2.5 py-2 rounded-lg text-xs font-medium transition-all text-center">
+          3. Опыт обучения и УТП
+        </button>
+        <button type="button" onclick="goToStep(4)" id="step-nav-4" class="col-span-2 sm:col-span-1 px-2.5 py-2 rounded-lg text-xs font-medium transition-all text-center">
+          4. Итог и памятка
+        </button>
+      </nav>
+
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       2. СВЕТЛАЯ ПОДШАПКА С ТЕКУЩИМ ЭТАПОМ И ПРОГРЕСС-БАРОМ
+       ===================================================================== -->
+  <div class="bg-white border-b border-ui-border no-print">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-ui-dark">
+        <span class="w-2 h-2 rounded-full bg-ui-blue"></span>
+        <span id="subheader-stage-label">Этап 0 из 4 • Определение сферы и фиксация гипотезы</span>
+      </div>
+
+      <div class="flex items-center gap-3 shrink-0">
+        <span id="subheader-pct-label" class="text-xs font-mono font-bold text-slate-500">20%</span>
+        <div class="w-24 sm:w-32 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+          <div id="subheader-progress-bar" class="h-full bg-ui-blue transition-all duration-300 rounded-full" style="width: 20%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       ОСНОВНОЙ КОНТЕЙНЕР ЭТАПОВ 0 – 4
+       ===================================================================== -->
+  <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 py-7">
+
+    <!-- ===================================================================
+         ЭТАП 0: ОПРЕДЕЛЕНИЕ СФЕРЫ И ФИКСАЦИЯ ГИПОТЕЗЫ
+         =================================================================== -->
+    <section id="screen-0" class="fade-in space-y-6">
+
+      <!-- Единообразный темный баннер этапа -->
+      <div class="rounded-[24px] bg-ui-dark text-white p-6 sm:p-8 shadow-sm relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-ui-blue/20 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 space-y-5">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="px-3 py-1 rounded-full bg-ui-lime text-ui-dark text-xs font-extrabold tracking-wide">
+              ЭТАП 0 ИЗ 4
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+              Определение сферы и фиксация гипотезы
+            </h1>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">🎯 Цель этапа</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Определить широкое направление (сферу), в котором клиенту комфортнее развиваться, и зафиксировать, есть ли у него предварительная гипотеза по конкретной профессии внутри выбранного направления.
+              </p>
+            </div>
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">⚙️ Механика</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Сначала определяем сферу (выбираем «Аналитику» или «Программирование и IT», если клиент уже ориентирован на направление, либо проводим мини-навигатор из 3 вопросов). После подтверждения сферы фиксируем гипотезу роли.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- БЛОК 0.0: ИМЯ КЛИЕНТА (ОБЯЗАТЕЛЬНОЕ ПЕРВОЕ ПОЛЕ) -->
+      <div id="block-00-client-name" class="bg-white rounded-[24px] p-6 sm:p-7 border-2 border-amber-300 shadow-sm space-y-4 transition-colors">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">Блок 0.0 • Обязательное поле</span>
+            <h2 class="text-lg sm:text-xl font-bold text-ui-dark mt-0.5">Как зовут клиента?</h2>
+          </div>
+          <span id="step0-name-status-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800">
+            Обязательно для старта
+          </span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="relative flex-1">
+            <i class="fa-regular fa-user text-slate-400 text-sm absolute left-4 top-1/2 -translate-y-1/2"></i>
+            <input
+              type="text"
+              id="step0-client-name-input"
+              oninput="updateClientName(this.value)"
+              placeholder="Введите имя клиента (например, Алексей)"
+              autocomplete="off"
+              class="w-full pl-10 pr-4 py-3.5 rounded-2xl bg-ui-soft border-2 border-ui-border focus:border-ui-blue focus:bg-white text-sm sm:text-base font-semibold text-ui-dark placeholder-slate-400 focus:outline-none transition-colors"
+            />
+          </div>
+          <p class="text-xs text-slate-500 sm:max-w-xs leading-relaxed">
+            Имя автоматически подставится во все речевые блоки менеджера, персональную памятку клиента и сводку для CRM.
+          </p>
+        </div>
+      </div>
+
+      <!-- БЛОК 0.1: ОПРЕДЕЛЕНИЕ ШИРОКОГО НАПРАВЛЕНИЯ (СФЕРЫ) -->
+      <div class="bg-white rounded-[24px] p-6 sm:p-7 border border-ui-border shadow-sm space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">Блок 0.1 • Первый шаг</span>
+            <h2 class="text-lg sm:text-xl font-bold text-ui-dark mt-0.5">Определение широкой сферы в digital</h2>
+          </div>
+          <span id="sphere-status-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-ui-bg text-slate-600">
+            Ожидает выбора направления
+          </span>
+        </div>
+
+        <!-- Речь менеджера -->
+        <div class="speech-bubble rounded-2xl p-4 sm:p-5 space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">
+            💬 Говорит менеджер
+          </div>
+          <p class="text-sm sm:text-base text-ui-dark leading-relaxed">
+            «Чтобы подобрать профессию, которая действительно подойдет под ваш склад ума и задачи, давайте сначала определимся с широким направлением в digital. Вы уже присматривались к какой-то конкретной сфере — например, к аналитике, программированию, дизайну или маркетингу — или пока вообще нет ясности и хочется пристреляться с нуля?»
+          </p>
+        </div>
+
+        <!-- Ветка А: Быстрый навигатор из 3 вопросов (если клиент еще не определился со сферой) -->
+        <div class="space-y-3">
+          <button type="button" onclick="activateSphereNavigator()" id="btn-open-navigator"
+            class="w-full text-left rounded-[24px] p-5 border-2 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-ui-border bg-ui-soft hover:border-ui-blue hover:bg-white">
+            <div class="flex items-start gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-ui-blueLight text-ui-blue flex items-center justify-center text-lg shrink-0 mt-0.5">
+                <i class="fa-solid fa-compass"></i>
+              </div>
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-base font-extrabold text-ui-dark">Клиент еще не определился со сферой — пройти быстрый навигатор</span>
+                  <span class="px-2.5 py-0.5 rounded-md bg-ui-lime text-ui-dark text-[11px] font-bold">3 вопроса • 4D Матрица</span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Три глубоких вопроса про стиль наведения порядка, ритм работы и роль в команде помогут за минуту отделить аналитический склад ума от разработки, дизайна и маркетинга.
+                </p>
+              </div>
+            </div>
+            <span id="navigator-toggle-label" class="text-xs font-bold text-ui-blue shrink-0 self-end sm:self-center">
+              Открыть 3 вопроса →
+            </span>
+          </button>
+
+          <!-- Раскрывающийся навигатор из 3 вопросов -->
+          <div id="sphere-navigator-panel" class="hidden rounded-[24px] bg-ui-soft border border-ui-border p-5 sm:p-6 space-y-5 fade-in">
+            <div class="speech-bubble rounded-2xl p-4 space-y-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">
+                💬 Говорит менеджер (подводка к экспресс-навигатору)
+              </div>
+              <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
+                «Отлично, это самый правильный подход — не гадать по названиям профессий, а понять, к какому типу задач лежит душа. Я задам три коротких вопроса о том, как вам комфортнее наводить порядок и принимать решения».
+              </p>
+            </div>
+
+            <div id="sphere-navigator-questions" class="space-y-4"></div>
+
+            <!-- Результат экспресс-навигатора после ответов на 3 вопроса -->
+            <div id="sphere-navigator-verdict" class="hidden"></div>
+          </div>
+        </div>
+
+        <!-- Ветка Б: Карточки 4 сфер (Аналитика активна + 3 заблокированные ветки) -->
+        <div class="space-y-3 pt-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Или выберите направление напрямую, если клиент уже определился со сферой:
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- 1. Аналитика (Активна) -->
+            <div onclick="confirmSphereDirect('analytics')" id="card-sphere-analytics"
+              class="cursor-pointer group rounded-[24px] p-5 sm:p-6 border-2 border-ui-border bg-white hover:border-ui-blue shadow-sm transition-all flex flex-col justify-between gap-4">
+              <div class="space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3.5">
+                    <div id="icon-sphere-analytics" class="w-11 h-11 rounded-2xl bg-ui-blueLight text-ui-blue flex items-center justify-center text-lg font-bold shrink-0 transition-colors">
+                      <i class="fa-solid fa-chart-pie"></i>
+                    </div>
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-base sm:text-lg font-extrabold text-ui-dark group-hover:text-ui-blue transition-colors">
+                          Клиент уже рассматривает «Аналитику»
+                        </h3>
+                      </div>
+                      <div class="text-xs text-slate-400 font-medium mt-0.5">Data • DS • 1С • System • Business</div>
+                    </div>
+                  </div>
+                  <span id="badge-sphere-analytics" class="px-2.5 py-1 rounded-lg bg-ui-greenLight text-ui-green font-bold text-xs shrink-0">
+                    Доступно
+                  </span>
+                </div>
+
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Работа с цифрами, таблицами, бизнес-метриками, логикой ИТ-систем и процессами компаний. Подходит как для старта с нуля, так и для перехода из смежных сфер.
+                </p>
+              </div>
+
+              <div class="pt-3 border-t border-ui-border flex items-center justify-between text-xs">
+                <span class="text-slate-500">6 профессий внутри направления</span>
+                <span class="font-bold text-ui-blue flex items-center gap-1">
+                  <span>Выбрать направление</span>
+                  <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </span>
+              </div>
+            </div>
+
+            <!-- 2. Программирование и IT (Активна) -->
+            <div onclick="confirmSphereDirect('it')" id="card-sphere-it"
+              class="cursor-pointer group rounded-[24px] p-5 sm:p-6 border-2 border-ui-border bg-white hover:border-ui-blue shadow-sm transition-all flex flex-col justify-between gap-4">
+              <div class="space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3.5">
+                    <div id="icon-sphere-it" class="w-11 h-11 rounded-2xl bg-ui-blueLight text-ui-blue flex items-center justify-center text-lg font-bold shrink-0 transition-colors">
+                      <i class="fa-solid fa-code"></i>
+                    </div>
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-base sm:text-lg font-extrabold text-ui-dark group-hover:text-ui-blue transition-colors">
+                          Клиент уже рассматривает «Программирование и IT»
+                        </h3>
+                      </div>
+                      <div class="text-xs text-slate-400 font-medium mt-0.5">Python • 1С • QA • DevOps • ИБ • Сисадмин • АСУ ТП</div>
+                    </div>
+                  </div>
+                  <span id="badge-sphere-it" class="px-2.5 py-1 rounded-lg bg-ui-greenLight text-ui-green font-bold text-xs shrink-0">
+                    Доступно
+                  </span>
+                </div>
+
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  Разработка на Python и 1С, тестирование продуктов, информационная безопасность, облачный DevOps, системное администрирование и промышленная автоматизация (АСУ ТП).
+                </p>
+              </div>
+
+              <div class="pt-3 border-t border-ui-border flex items-center justify-between text-xs">
+                <span class="text-slate-500">7 профессий внутри направления</span>
+                <span class="font-bold text-ui-blue flex items-center gap-1">
+                  <span>Выбрать направление</span>
+                  <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </span>
+              </div>
+            </div>
+
+            <!-- 3. Дизайн и Креатив (Скоро) -->
+            <div class="rounded-[24px] p-5 sm:p-6 border border-ui-border bg-slate-50/80 opacity-75 flex flex-col justify-between gap-4 select-none">
+              <div class="space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-slate-200 text-slate-500 flex items-center justify-center text-lg shrink-0">
+                      <i class="fa-solid fa-pen-ruler"></i>
+                    </div>
+                    <div>
+                      <h3 class="text-base sm:text-lg font-extrabold text-slate-700">Дизайн и Креатив</h3>
+                      <div class="text-xs text-slate-400 font-medium mt-0.5">UX/UI • Продуктовый • Графический дизайн</div>
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-600 font-bold text-xs shrink-0">
+                    🔒 Скоро
+                  </span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Проектирование пользовательских интерфейсов, визуальная коммуникация, брендинг и дизайн цифровых продуктов.
+                </p>
+              </div>
+              <div class="pt-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-400">
+                <span>Ветка ассистента в разработке</span>
+                <span>🔒 Скоро</span>
+              </div>
+            </div>
+
+            <!-- 4. Маркетинг и Продвижение (Скоро) -->
+            <div class="rounded-[24px] p-5 sm:p-6 border border-ui-border bg-slate-50/80 opacity-75 flex flex-col justify-between gap-4 select-none">
+              <div class="space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex items-center gap-3.5">
+                    <div class="w-11 h-11 rounded-2xl bg-slate-200 text-slate-500 flex items-center justify-center text-lg shrink-0">
+                      <i class="fa-solid fa-bullhorn"></i>
+                    </div>
+                    <div>
+                      <h3 class="text-base sm:text-lg font-extrabold text-slate-700">Маркетинг и Продвижение</h3>
+                      <div class="text-xs text-slate-400 font-medium mt-0.5">Performance • Трафик • Контент • Бренд</div>
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-600 font-bold text-xs shrink-0">
+                    🔒 Скоро
+                  </span>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Привлечение трафика, управление рекламными кампаниями, работа с контентом, воронками и ростом продаж.
+                </p>
+              </div>
+              <div class="pt-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-400">
+                <span>Ветка ассистента в разработке</span>
+                <span>🔒 Скоро</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- БЛОК 0.2: ФИКСАЦИЯ ИСХОДНОЙ ГИПОТЕЗЫ РОЛИ (ОТКРЫВАЕТСЯ ТОЛЬКО ПОСЛЕ ПОДТВЕРЖДЕНИЯ АНАЛИТИКИ) -->
+      <div id="block-02-hypothesis" class="hidden bg-white rounded-[24px] p-6 sm:p-7 border border-ui-border shadow-sm space-y-5 fade-in">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span id="block02-dir-badge" class="text-[11px] font-bold uppercase tracking-wider text-ui-green">Блок 0.2 • Направление «Аналитика» подтверждено</span>
+            <h2 class="text-lg sm:text-xl font-bold text-ui-dark mt-0.5">Есть ли у клиента предварительная гипотеза по профессии?</h2>
+          </div>
+          <span class="px-3 py-1 rounded-full text-xs font-bold bg-ui-blueLight text-ui-blue">
+            Точка отсчета
+          </span>
+        </div>
+
+        <div class="speech-bubble rounded-2xl p-4 sm:p-5 space-y-1.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">
+            💬 Говорит менеджер
+          </div>
+          <p id="block02-dir-speech" class="text-sm sm:text-base text-ui-dark leading-relaxed">
+            «Внутри аналитики есть 6 направлений: Аналитик данных, Data Scientist, 1С-аналитик, Бизнес-аналитик, Системный аналитик и комбинированный трек «Системный и бизнес-аналитик». Вы уже присматривались к какой-то конкретной из них или пока не знаете, в чем разница, и хотите подобрать оптимальную роль с нуля?»
+          </p>
+        </div>
+
+        <!-- Варианты выбора исходной гипотезы -->
+        <div id="hypothesis-pills-grid" class="grid grid-cols-1 gap-2.5"></div>
+
+        <!-- Подсказка менеджеру при выборе конкретной гипотезы -->
+        <div id="hypothesis-manager-note" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs sm:text-sm text-amber-950 leading-relaxed"></div>
+
+        <!-- Кнопка перехода к Этапу 1 -->
+        <div class="pt-4 border-t border-ui-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <span class="text-xs text-slate-500">
+            На следующем шаге зафиксируем контекст перемен и оценим опыт клиента по 8 рабочим блокам
+          </span>
+          <button type="button" onclick="goToStep(1)"
+            class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+            <span>Перейти к Этапу 1: Точка А (Опыт)</span>
+            <i class="fa-solid fa-arrow-right text-xs"></i>
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================
+         ЭТАП 1: ТОЧКА А — КОНТЕКСТ ПЕРЕМЕН И ИНВЕНТАРИЗАЦИЯ ОПЫТА
+         =================================================================== -->
+    <section id="screen-1" class="hidden fade-in space-y-6">
+
+      <!-- Единообразный темный баннер этапа -->
+      <div class="rounded-[24px] bg-ui-dark text-white p-6 sm:p-8 shadow-sm relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-ui-blue/20 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 space-y-5">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="px-3 py-1 rounded-full bg-ui-lime text-ui-dark text-xs font-extrabold tracking-wide">
+              ЭТАП 1 ИЗ 4
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+              Точка А: Контекст перемен и инвентаризация опыта
+            </h1>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">🎯 Цель этапа</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Зафиксировать текущую сферу, главный триггер перемен и попытки самостоятельного изучения, а затем оценить реальный опыт клиента по 8 рабочим кластерам.
+              </p>
+            </div>
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">⚙️ Механика</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Сначала отмечаем контекст Точки А в компактном блоке, затем идем сверху вниз по 8 кластерам опыта, фиксируя уровень практики и отношение к задачам на будущее.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Двухколоночная сетка: 8/12 основная колонка + 4/12 sticky правый сайдбар -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ЛЕВАЯ КОЛОНКА (8/12): КОНТЕКСТ ПЕРЕМЕН + 8 КЛАСТЕРОВ В ОДИН СТОЛБИК -->
+        <div class="lg:col-span-8 space-y-5">
+
+          <!-- Блок 1.1: Контекст и триггер перемен -->
+          <div id="step1-context-block" class="bg-white rounded-[24px] p-6 sm:p-7 border border-ui-border shadow-sm space-y-6"></div>
+
+          <!-- Речевая подводка менеджера к 8 кластерам опыта -->
+          <div class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm">
+            <div class="speech-bubble rounded-2xl p-4 sm:p-5 space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">
+                💬 Говорит менеджер (переход к оценке переносимого опыта)
+              </div>
+              <p id="step1-exp-intro-speech" class="text-sm sm:text-base text-ui-dark leading-relaxed">
+                «Возможно, вам кажется, что при смене профессии придется начинать с чистого листа, но на практике это почти никогда не так. Наверняка часть аналитических задач вы уже делали руками — даже если ваша должность называлась совсем иначе. Давайте пройдемся по 8 рабочим блокам и посмотрим, какой стартовый капитал у вас уже есть».
+              </p>
+            </div>
+          </div>
+
+          <!-- 8 Кластеров опыта в один столбик (без выпадающих чекбоксов) -->
+          <div id="step1-clusters-column" class="space-y-4"></div>
+
+          <!-- Нижняя панель навигации -->
+          <div class="bg-white rounded-[24px] p-5 border border-ui-border shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+            <button type="button" onclick="goToStep(0)"
+              class="w-full sm:w-auto px-5 py-3 rounded-2xl border border-ui-border text-slate-700 hover:bg-slate-50 font-semibold text-sm transition-all">
+              ← Назад к Этапу 0
+            </button>
+            <button type="button" onclick="goToStep(2)"
+              class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+              <span>Перейти к Этапу 2: Точка Б</span>
+              <i class="fa-solid fa-arrow-right text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- ПРАВАЯ КОЛОНКА (4/12): STICKY «ЖИВОЙ РАСЧЕТ ПРОФИЛЯ» -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-28 space-y-4">
+          <div id="step1-sticky-sidebar" class="bg-white rounded-[24px] p-6 border border-ui-border shadow-sm space-y-5"></div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭТАП 2: ТОЧКА Б — ПРОФИЛЬ ИДЕАЛЬНОГО РАБОЧЕГО ДНЯ, ЦЕЛИ И ДОХОД
+         =================================================================== -->
+    <section id="screen-2" class="hidden fade-in space-y-6">
+
+      <!-- Единообразный темный баннер этапа -->
+      <div class="rounded-[24px] bg-ui-dark text-white p-6 sm:p-8 shadow-sm relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-ui-blue/20 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 space-y-5">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="px-3 py-1 rounded-full bg-ui-lime text-ui-dark text-xs font-extrabold tracking-wide">
+              ЭТАП 2 ИЗ 4
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+              Точка Б: Профиль идеального рабочего дня, цели и доход
+            </h1>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">🎯 Цель этапа</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Определить комфортный рабочий день, техническую глубину, главный мотив перехода, желаемый срок старта, главный страх и финансовую дельту от текущего дохода.
+              </p>
+            </div>
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">⚙️ Механика</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Проходим 8 отдельных вопросов Точки Б (4 вопроса стиля работы + срок + страх + текущий доход + перспектива роста). В каждом блоке строго один вопрос менеджера.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Двухколоночная сетка: 8/12 основная колонка + 4/12 sticky правый сайдбар -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ЛЕВАЯ КОЛОНКА (8/12): ВОПРОСЫ ТОЧКИ Б (2.1 – 2.8) -->
+        <div class="lg:col-span-8 space-y-5">
+
+          <!-- Подводка менеджера -->
+          <div class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm">
+            <div class="speech-bubble rounded-2xl p-4 sm:p-5 space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">
+                💬 Говорит менеджер (переход к Точке Б)
+              </div>
+              <p class="text-sm sm:text-base text-ui-dark leading-relaxed">
+                «С вашим стартовым багажом и границами разобрались. Теперь давайте шаг за шагом соберем образ вашей будущей работы — пройдемся по стилю дня, срокам и финансовым ориентирам».
+              </p>
+            </div>
+          </div>
+
+          <!-- Вопросы Точки Б (2.1 – 2.8) -->
+          <div id="step2-questions-column" class="space-y-5"></div>
+
+          <!-- Нижняя панель навигации -->
+          <div class="bg-white rounded-[24px] p-5 border border-ui-border shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+            <button type="button" onclick="goToStep(1)"
+              class="w-full sm:w-auto px-5 py-3 rounded-2xl border border-ui-border text-slate-700 hover:bg-slate-50 font-semibold text-sm transition-all">
+              ← Назад к Точке А
+            </button>
+            <button type="button" onclick="validateAndGoStep3()"
+              class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+              <span>Перейти к Этапу 3: Опыт обучения</span>
+              <i class="fa-solid fa-arrow-right text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- ПРАВАЯ КОЛОНКА (4/12): STICKY «ЖИВОЙ РАСЧЕТ ПРОФИЛЯ» -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-28 space-y-4">
+          <div id="step2-sticky-sidebar" class="bg-white rounded-[24px] p-6 border border-ui-border shadow-sm space-y-5"></div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭТАП 3: ОПЫТ ОБУЧЕНИЯ И КРИТЕРИИ ВЫБОРА КУРСА
+         =================================================================== -->
+    <section id="screen-3" class="hidden fade-in space-y-6">
+
+      <!-- Единообразный темный баннер этапа -->
+      <div class="rounded-[24px] bg-ui-dark text-white p-6 sm:p-8 shadow-sm relative overflow-hidden">
+        <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-ui-blue/20 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 space-y-5">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="px-3 py-1 rounded-full bg-ui-lime text-ui-dark text-xs font-extrabold tracking-wide">
+              ЭТАП 3 ИЗ 4
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+              Опыт обучения и критерии выбора курса
+            </h1>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">🎯 Цель этапа</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Выявить прошлый опыт обучения клиента, зафиксировать негативные барьеры из прошлых курсов и сформировать выгодные критерии оценки программы для отстройки от конкурентов.
+              </p>
+            </div>
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">⚙️ Механика</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Задаем 5 последовательных одиночных вопросов по опыту обучения и критериям выбора. При затруднении клиента раскрываем встроенную экспертную подсказку про 3 ключевые опоры УТП компании.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Двухколоночная сетка: 8/12 основная колонка + 4/12 sticky правый сайдбар -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ЛЕВАЯ КОЛОНКА (8/12): 5 ВОПРОСОВ ОБ ОПЫТЕ ОБУЧЕНИЯ И КРИТЕРИЯХ -->
+        <div class="lg:col-span-8 space-y-5">
+
+          <!-- Подводка менеджера -->
+          <div class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm">
+            <div class="speech-bubble rounded-2xl p-4 sm:p-5 space-y-1.5">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">
+                💬 Говорит менеджер (переход к опыту обучения)
+              </div>
+              <p class="text-sm sm:text-base text-ui-dark leading-relaxed">
+                «Прежде чем я покажу итоговый разбор по вашей профессии и план выхода на результат, уточню несколько коротких моментов про сам процесс обучения — чтобы подобрать максимально комфортный формат».
+              </p>
+            </div>
+          </div>
+
+          <!-- Контейнер вопросов 3.1 – 3.5 -->
+          <div id="step3-learning-column" class="space-y-5"></div>
+
+          <!-- Нижняя панель навигации -->
+          <div class="bg-white rounded-[24px] p-5 border border-ui-border shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+            <button type="button" onclick="goToStep(2)"
+              class="w-full sm:w-auto px-5 py-3 rounded-2xl border border-ui-border text-slate-700 hover:bg-slate-50 font-semibold text-sm transition-all">
+              ← Назад к Точке Б
+            </button>
+            <button type="button" onclick="goToStep(4)"
+              class="w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+              <span>Сформировать итог и памятку</span>
+              <i class="fa-solid fa-arrow-right text-xs"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- ПРАВАЯ КОЛОНКА (4/12): STICKY ПАНЕЛЬ ПРОГРЕССА -->
+        <aside class="lg:col-span-4 lg:sticky lg:top-28 space-y-4">
+          <div id="step3-sticky-sidebar" class="bg-white rounded-[24px] p-6 border border-ui-border shadow-sm space-y-5"></div>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         ЭТАП 4: ИТОГ ДИАГНОСТИКИ, РЕЗЮМИРОВАНИЕ И ПАМЯТКА
+         =================================================================== -->
+    <section id="screen-4" class="hidden fade-in space-y-6">
+
+      <!-- Единообразный темный баннер этапа -->
+      <div class="rounded-[24px] bg-ui-dark text-white p-6 sm:p-8 shadow-sm relative overflow-hidden no-print">
+        <div class="absolute -right-12 -top-12 w-56 h-56 rounded-full bg-ui-blue/20 blur-2xl pointer-events-none"></div>
+        <div class="relative z-10 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="px-3 py-1 rounded-full bg-ui-lime text-ui-dark text-xs font-extrabold tracking-wide">
+                ЭТАП 4 ИЗ 4
+              </span>
+              <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">
+                Итог диагностики, резюмирование и памятка
+              </h1>
+            </div>
+            <button type="button" onclick="goToStep(3)"
+              class="px-3.5 py-1.5 rounded-xl bg-ui-darkCard hover:bg-white/10 border border-white/15 text-xs font-semibold text-slate-200 transition-all">
+              ✎ Изменить ответы
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">🎯 Цель этапа</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Зафиксировать согласие клиента через резюмирование Точки А и Точки Б, защитить выбранную профессию, связать критерии обучения с УТП компании и передать памятку-бонус.
+              </p>
+            </div>
+            <div class="rounded-2xl bg-ui-darkCard border border-white/10 p-4 sm:p-5 space-y-1.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-ui-lime">⚙️ Механика</div>
+              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                Вкладка «Скрипт и аргументы менеджера» ведет разговор от резюмирования к презентации курса, а вкладка «Памятка-бонус для клиента» формирует файл для отправки в мессенджер, PNG или PDF.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Переключатель двух режимов финала -->
+      <div class="bg-white rounded-[24px] p-2 border border-ui-border shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-2 no-print">
+        <button type="button" onclick="switchFinalTab('manager')" id="final-tab-manager"
+          class="py-3.5 px-5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2">
+          <span>🎧 Скрипт и аргументы менеджера</span>
+        </button>
+        <button type="button" onclick="switchFinalTab('client')" id="final-tab-client"
+          class="py-3.5 px-5 rounded-2xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2">
+          <span>🎁 Памятка-бонус для клиента</span>
+        </button>
+      </div>
+
+      <!-- =================================================================
+           ВКЛАДКА 1: СКРИПТ И АРГУМЕНТЫ МЕНЕДЖЕРА
+           ================================================================= -->
+      <div id="view-final-manager" class="space-y-6 no-print">
+
+        <!-- 1. Блок «Резюмирование перед презентацией (Согласие клиента)» -->
+        <div id="final-recap-agreement-block"></div>
+
+        <!-- 1.5. Переключатель между Приоритетом №1 и Альтернативой №2 (только для менеджера) -->
+        <div id="final-profession-switcher"></div>
+
+        <!-- 2. Главный Hero-баннер выбранной профессии -->
+        <div id="final-hero-profession-banner"></div>
+
+        <!-- 2.5. В чем второй выбор лучше первого (показывается при переключении на Приоритет №2) -->
+        <div id="final-alt-advantages-block" class="hidden"></div>
+
+        <!-- 3. Блок отработки исходной гипотезы клиента (Подтверждение / Мягкий разворот / Прямой старт) -->
+        <div id="final-expectation-alignment"></div>
+
+        <!-- 4. Суть и функции профессии (ДО причин!) -->
+        <div id="final-role-essence-block" class="bg-white rounded-[24px] p-6 sm:p-7 border border-ui-border shadow-sm space-y-5"></div>
+
+        <!-- 5. Блок «4 причины, почему эта профессия подходит именно вам» -->
+        <div class="bg-white rounded-[24px] p-6 sm:p-7 border border-ui-border shadow-sm space-y-5">
+          <div class="border-b border-ui-border pb-4">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">Персональная аргументация</span>
+            <h2 id="final-reasons-heading" class="text-lg sm:text-xl font-extrabold text-ui-dark mt-0.5">
+              4 причины, почему эта профессия подходит именно вам
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Доводы построены на ваших ответах об опыте, отношении к задачам, страхах и комфортном рабочем дне
+            </p>
+          </div>
+
+          <div id="final-four-reasons-list" class="space-y-4"></div>
+        </div>
+
+        <!-- 6. Структурированная презентация профессии в потребность (Комфорт / Возможности / Деньги) -->
+        <div class="bg-white rounded-[24px] p-6 sm:p-7 border border-ui-border shadow-sm space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-4">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-ui-purple">Презентация профессии в потребность</span>
+              <h2 class="text-lg sm:text-xl font-extrabold text-ui-dark mt-0.5">
+                Ключевые тезисы по трем осям (Комфорт • Возможности • Деньги)
+              </h2>
+            </div>
+            <span id="final-motive-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-ui-lime text-ui-dark"></span>
+          </div>
+
+          <div id="final-three-columns-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        </div>
+
+        <!-- 7. Мостик к презентации программы и УТП компании (на основе Этапа 3) -->
+        <div id="final-learning-utp-block" class="bg-white rounded-[24px] p-6 sm:p-7 border border-ui-border shadow-sm space-y-5"></div>
+
+        <!-- 8. Компактный блок «Вектор расширения профиля после старта» -->
+        <div id="final-expansion-vector-block" class="rounded-[24px] bg-ui-dark text-white p-6 sm:p-7 shadow-sm space-y-2.5"></div>
+
+        <!-- 9. Контрольный вопрос по 10-балльной шкале и кнопки перехода к памятке / CRM -->
+        <div class="bg-white rounded-[24px] p-6 sm:p-7 border-2 border-ui-blue/25 shadow-sm space-y-5">
+          <div class="speech-bubble rounded-2xl p-4 sm:p-5 space-y-1.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">
+              💬 Говорит менеджер (контрольный мостик к презентации курса)
+            </div>
+            <p id="final-closing-question-text" class="text-sm sm:text-base font-medium text-ui-dark leading-relaxed"></p>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <button type="button" onclick="switchFinalTab('client')"
+              class="px-6 py-3.5 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+              <span>🎁 Открыть Памятку-бонус для клиента</span>
+            </button>
+            <button type="button" onclick="copyCrmSummaryText()"
+              class="px-6 py-3.5 rounded-2xl bg-ui-dark hover:bg-ui-darkCard text-white font-bold text-xs sm:text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+              <i class="fa-regular fa-copy text-ui-lime"></i>
+              <span>Скопировать сводку для CRM</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- =================================================================
+           ВКЛАДКА 2: ПАМЯТКА-БОНУС ДЛЯ КЛИЕНТА
+           ================================================================= -->
+      <div id="view-final-client" class="hidden space-y-5">
+
+        <!-- Панель действий менеджера для отправки памятки -->
+        <div class="rounded-[24px] bg-ui-dark text-white p-5 sm:p-6 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+          <div class="space-y-1">
+            <span class="inline-block px-2.5 py-0.5 rounded-md bg-ui-lime text-ui-dark text-[11px] font-extrabold uppercase tracking-wider">
+              Бонус за прохождение консультации
+            </span>
+            <h3 class="text-base sm:text-lg font-extrabold">Персональная памятка готова к отправке клиенту</h3>
+            <p class="text-xs text-slate-300">
+              Внутренние скрипты скрыты. Скопируйте готовый текст для Telegram/WhatsApp или скачайте персональную карту в PDF.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button type="button" onclick="copyClientMessengerMemo()"
+              class="px-4 py-3 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-xs sm:text-sm transition-all flex items-center gap-2 shadow-sm">
+              <span>📋 Скопировать текст для Telegram / WhatsApp</span>
+            </button>
+            <button type="button" id="btn-export-pdf" onclick="exportClientMemoAsImage()"
+              class="px-4 py-3 rounded-2xl bg-ui-darkCard hover:bg-white/10 text-white border border-white/15 font-semibold text-xs sm:text-sm transition-all flex items-center gap-2">
+              <span>📄 Скачать PDF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Чистовая карточка клиента -->
+        <article id="client-memo-card" class="print-card bg-white rounded-[24px] border border-ui-border shadow-sm overflow-hidden">
+          <!-- Темная шапка документа -->
+          <div id="client-memo-header" class="bg-ui-dark text-white px-6 sm:px-8 py-6 sm:py-8"></div>
+
+          <!-- Содержимое памятки -->
+          <div class="p-6 sm:p-8 space-y-8 divide-y divide-ui-border">
+
+            <!-- Раздел 1: Суть профессии и ценность для бизнеса -->
+            <div id="client-memo-essence" class="space-y-3"></div>
+
+            <!-- Раздел 2: 4 причины, почему эта профессия подходит именно вам -->
+            <div class="pt-7 space-y-4">
+              <div class="flex items-baseline gap-2.5">
+                <span class="text-base sm:text-lg font-mono font-extrabold text-ui-blue shrink-0">02.</span>
+                <h3 id="client-memo-reasons-title" class="text-lg sm:text-xl font-bold text-ui-dark">
+                  4 причины, почему эта профессия подходит именно вам
+                </h3>
+              </div>
+              <div id="client-memo-reasons-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+
+            <!-- Раздел 3: Стартовый капитал и инструменты для освоения -->
+            <div class="pt-7 space-y-4">
+              <div class="flex items-baseline gap-2.5">
+                <span class="text-base sm:text-lg font-mono font-extrabold text-ui-blue shrink-0">03.</span>
+                <h3 class="text-lg sm:text-xl font-bold text-ui-dark">
+                  Ваш стартовый капитал и план освоения инструментов
+                </h3>
+              </div>
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="rounded-2xl bg-ui-greenLight/60 border border-emerald-200 p-5 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-800">
+                      ✓ Уже в вашем активе (База из опыта)
+                    </span>
+                    <span id="client-memo-base-badge" class="text-xs font-mono font-extrabold text-emerald-800 whitespace-nowrap"></span>
+                  </div>
+                  <ul id="client-memo-capital-list" class="space-y-2 text-xs sm:text-sm text-ui-dark"></ul>
+                </div>
+
+                <div class="rounded-2xl bg-ui-soft border border-ui-border p-5 space-y-3">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">
+                      🔓 Инструменты и проекты на курсе
+                    </span>
+                    <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">5 ключевых навыков</span>
+                  </div>
+                  <ul id="client-memo-tools-list" class="space-y-2 text-xs sm:text-sm text-ui-dark"></ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- Раздел 4: Зарплатная лестница и вектор расширения профиля -->
+            <div class="pt-7 space-y-5">
+              <div class="flex items-baseline gap-2.5">
+                <span class="text-base sm:text-lg font-mono font-extrabold text-ui-blue shrink-0">04.</span>
+                <h3 class="text-lg sm:text-xl font-bold text-ui-dark">
+                  Карьерные ориентиры и развитие профиля
+                </h3>
+              </div>
+
+              <div id="client-memo-salary-cards" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+
+              <div id="client-memo-expansion-note" class="rounded-2xl bg-ui-soft border border-ui-border p-5 space-y-1.5"></div>
+            </div>
+
+            <!-- Раздел 5: Ссылка на программу обучения и QR-код -->
+            <div id="client-memo-course-link-section" class="pt-7"></div>
+
+          </div>
+        </article>
+
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Всплывающее уведомление (Toast) -->
+  <div id="toast-box" class="hidden fixed bottom-5 right-5 z-50 bg-ui-dark text-white px-4 py-3 rounded-2xl shadow-xl border border-white/15 flex items-center gap-2.5 text-xs sm:text-sm font-semibold fade-in no-print">
+    <i id="toast-icon" class="fa-solid fa-circle-check text-ui-lime"></i>
+    <span id="toast-message">Скопировано</span>
+  </div>
+
+  <!-- =====================================================================
+       JAVASCRIPT: СПРАВОЧНИКИ, АЛГОРИТМ И ИНТЕРАКТИВНЫЙ РЕНДЕР
+       ===================================================================== -->
+  <!-- Подключение модулей данных и логики (работает и на хостинге, и локально без сервера) -->
+  <script src="data/common.js"></script>
+  <script src="data/analytics.js"></script>
+  <script src="data/it.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/export.js"></script>
+</body>
+</html>
