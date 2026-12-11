@@ -203,9 +203,9 @@ ${toolsLines}
         : 'Выбран основной вариант (Приоритет №1)';
 
       const clientLine = cleanName ? `Клиент: ${cleanName}\n` : '';
-      const triggersLine = ev.triggerObjs.length > 0
-        ? ev.triggerObjs.map(t => t.label).join(', ')
-        : 'Не отмечены';
+      const sphereNoteLine = ev.sphereNote ? `Уточнение менеджера (сфера / должность): ${ev.sphereNote}\n` : '';
+      const triggerNoteLine = ev.triggerNote ? `Уточнение менеджера (${ev.primaryTriggerObj?.id === 'other' ? 'главная' : 'дополнительная'} причина): ${ev.triggerNote}\n` : '';
+      const additionalTriggersLine = ev.additionalTriggerObjs.map(trigger => trigger.label).join(', ') || 'Не указаны';
       const fearsLine = ev.fearObjs.map(f => f.label).join('; ');
       const hasRecentLr = ev.lrExpObj.id !== 'no_recent';
       const likedLine = hasRecentLr && ev.lrLikedObjs.length > 0
@@ -222,9 +222,10 @@ ${clientLine}Направление: ${activeDirForCrm.name}
 Исходная гипотеза клиента: ${hypLabel}
 Итоговый выбор на консультации: ${prof.title} (Склонность: ${win.fitScore}%, Стартовый капитал: ${win.baseCapital}%) — ${slotNote}
 Вторая по приоритету роль / расширение: ${expProf.title}
-Текущая сфера (Точка А): ${ev.sphereObj.label}
-Триггеры перемен: ${triggersLine}
-Самостоятельные попытки: ${ev.selfAttemptObj.title}
+Текущая сфера (Точка А): ${ev.sphereObj?.label || 'Не указано'}
+${sphereNoteLine}Главная причина перемен: ${ev.primaryTriggerObj?.label || 'Не указана'}
+Дополнительные причины: ${additionalTriggersLine}
+${triggerNoteLine}Самостоятельные попытки: ${ev.selfAttemptObj.title}
 Опыт в Точке А: ${ev.allExperienced.join('; ') || 'Старт с нуля'}
 Берет в будущее: ${ev.likedTasks.join(', ') || 'Не отмечено'}
 Нейтрально: ${ev.neutralTasks.join(', ') || 'Не отмечено'}
