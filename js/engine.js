@@ -30,7 +30,8 @@ function createCleanState() {
     navigatorAnswers: {
       nav_q1: null,
       nav_q2: null,
-      nav_q3: null
+      nav_q3: null,
+      nav_q4: null
     },
     sphereConfirmed: false,
     initialHypothesis: 'none',
