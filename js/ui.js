@@ -103,7 +103,9 @@ function activateSphereNavigator() {
 }
 
 function selectNavigatorAnswer(qId, sphereKey) {
+  if (state.navigatorAnswers[qId] === sphereKey) return;
   state.navigatorAnswers[qId] = sphereKey;
+  if (qId !== 'nav_q4') state.navigatorAnswers.nav_q4 = null;
   renderStep0();
 }
 
@@ -167,6 +169,9 @@ function renderStep0() {
   }
 
   const qWrap = document.getElementById('sphere-navigator-questions');
+  const openHints = new Set(
+    Array.from(qWrap.querySelectorAll('details[open]'), hint => hint.dataset.question)
+  );
   qWrap.innerHTML = SPHERE_NAVIGATOR_QUESTIONS.map(q => {
     const picked = state.navigatorAnswers[q.id];
     return `
@@ -181,6 +186,7 @@ function renderStep0() {
             const isSel = picked === opt.sphere;
             return `
               <button type="button" onclick="selectNavigatorAnswer('${q.id}', '${opt.sphere}')"
+                aria-pressed="${isSel}"
                 class="w-full text-left rounded-2xl p-3.5 sm:p-4 border-2 transition-all flex items-start gap-3.5 ${
                   isSel
                     ? 'border-ui-blue bg-ui-blueLight/40 text-ui-dark shadow-sm'
@@ -189,101 +195,24 @@ function renderStep0() {
                 <div class="w-9 h-9 rounded-xl ${isSel ? 'bg-ui-blue text-white' : 'bg-white border border-ui-border text-slate-600'} flex items-center justify-center text-sm shrink-0 mt-0.5">
                   <i class="fa-solid ${opt.icon}"></i>
                 </div>
-                <div class="flex-1 space-y-0.5">
-                  <div class="font-bold text-xs sm:text-sm">${opt.title}</div>
-                  <p class="text-xs text-slate-600 leading-relaxed">${opt.desc}</p>
-                </div>
+                <div class="self-center font-bold text-xs sm:text-sm">${opt.title}</div>
               </button>
             `;
           }).join('')}
         </div>
+        <details data-question="${q.id}" ${openHints.has(q.id) ? 'open' : ''}
+          class="rounded-2xl border border-ui-border bg-ui-soft px-4 py-3 text-sm">
+          <summary class="cursor-pointer font-bold text-ui-blue">Если клиент затрудняется</summary>
+          <p class="mt-2 text-ui-dark italic">${q.hint}</p>
+          <ol class="mt-2 list-decimal pl-5 space-y-1 text-slate-700">
+            ${q.options.map(opt => `<li>${opt.example}</li>`).join('')}
+          </ol>
+        </details>
       </div>
     `;
   }).join('');
 
-  const answeredSpheres = [
-    state.navigatorAnswers.nav_q1,
-    state.navigatorAnswers.nav_q2,
-    state.navigatorAnswers.nav_q3
-  ].filter(Boolean);
-
-  const verdictBox = document.getElementById('sphere-navigator-verdict');
-  if (answeredSpheres.length === 3) {
-    const tally = { analytics: 0, dev: 0, design: 0, marketing: 0 };
-    answeredSpheres.forEach(s => tally[s]++);
-    const winnerSphere = Object.keys(tally).sort((a, b) => tally[b] - tally[a])[0];
-
-    verdictBox.classList.remove('hidden');
-    if (winnerSphere === 'analytics') {
-      verdictBox.innerHTML = `
-        <div class="rounded-[24px] bg-ui-greenLight border border-emerald-200 p-5 sm:p-6 space-y-3.5">
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl bg-ui-green text-white flex items-center justify-center text-sm font-bold">
-              <i class="fa-solid fa-check"></i>
-            </span>
-            <h4 class="font-extrabold text-ui-dark text-sm sm:text-base">
-              Результат навигатора: вам идеально подходит направление «Аналитика»
-            </h4>
-          </div>
-          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
-            По вашему способу наводить порядок через факты и причинно-следственные связи, исследовательскому ритму и желанию опираться на точные показатели у вас ярко выраженный аналитический профиль мышления.
-          </p>
-          <button type="button" onclick="confirmSphereDirect('analytics')"
-            class="px-5 py-3 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-xs sm:text-sm shadow-sm transition-all">
-            Подтвердить направление «Аналитика» и перейти к выбору роли ↓
-          </button>
-        </div>
-      `;
-    } else if (winnerSphere === 'dev') {
-      verdictBox.innerHTML = `
-        <div class="rounded-[24px] bg-ui-greenLight border border-emerald-200 p-5 sm:p-6 space-y-3.5">
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl bg-ui-green text-white flex items-center justify-center text-sm font-bold">
-              <i class="fa-solid fa-check"></i>
-            </span>
-            <h4 class="font-extrabold text-ui-dark text-sm sm:text-base">
-              Результат навигатора: вам идеально подходит направление «Программирование и IT»
-            </h4>
-          </div>
-          <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
-            По стремлению конструировать надежные механизмы, автоматизировать задачи и разбираться, как системы работают изнутри, у вас ярко выраженный инженерный IT-склад ума.
-          </p>
-          <button type="button" onclick="confirmSphereDirect('it')"
-            class="px-5 py-3 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-xs sm:text-sm shadow-sm transition-all">
-            Подтвердить направление «Программирование и IT» и перейти к выбору роли ↓
-          </button>
-        </div>
-      `;
-    } else {
-      verdictBox.innerHTML = `
-        <div class="rounded-[24px] bg-amber-50 border border-amber-200 p-5 sm:p-6 space-y-3.5">
-          <div class="flex items-center gap-2.5">
-            <span class="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center text-sm font-bold">
-              <i class="fa-solid fa-compass"></i>
-            </span>
-            <h4 class="font-extrabold text-amber-950 text-sm sm:text-base">
-              В ответах есть вектор в сторону «${SPHERE_LABELS[winnerSphere]}» (ветка в разработке 🔒)
-            </h4>
-          </div>
-          <p class="text-xs sm:text-sm text-amber-900 leading-relaxed">
-            Клиент проявил склонность к направлению «${SPHERE_LABELS[winnerSphere]}». В текущей версии доступны детальные ветки профориентации по направлениям <b>«Аналитика»</b> и <b>«Программирование и IT»</b>. Вы можете открыть любую из них, чтобы проверить смежные роли.
-          </p>
-          <div class="flex flex-wrap gap-2.5">
-            <button type="button" onclick="confirmSphereDirect('analytics')"
-              class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm shadow-sm transition-all">
-              Продолжить в «Аналитике» ↓
-            </button>
-            <button type="button" onclick="confirmSphereDirect('it')"
-              class="px-5 py-3 rounded-2xl bg-ui-dark hover:bg-ui-darkCard text-white font-bold text-xs sm:text-sm shadow-sm transition-all">
-              Продолжить в «Программировании и IT» ↓
-            </button>
-          </div>
-        </div>
-      `;
-    }
-  } else {
-    verdictBox.classList.add('hidden');
-  }
+  renderSphereNavigatorResult();
 
   const activeCards = [
     { dirId: 'analytics', cardId: 'card-sphere-analytics', iconId: 'icon-sphere-analytics', badgeId: 'badge-sphere-analytics' },
@@ -323,6 +252,92 @@ function renderStep0() {
     statusPill.className = 'px-3 py-1 rounded-full text-xs font-bold bg-ui-bg text-slate-600';
     block02.classList.add('hidden');
   }
+}
+
+function renderSphereNavigatorResult() {
+  const verdictBox = document.getElementById('sphere-navigator-verdict');
+  const answers = SPHERE_NAVIGATOR_QUESTIONS.map(q => state.navigatorAnswers[q.id]);
+  if (answers.some(answer => !answer)) {
+    verdictBox.classList.add('hidden');
+    verdictBox.innerHTML = '';
+    return;
+  }
+
+  const selectedSpheres = [...new Set(answers)];
+  const needsFollowUp = selectedSpheres.length === answers.length;
+  const followUpAnswer = state.navigatorAnswers.nav_q4;
+  const leadingSphere = needsFollowUp
+    ? (selectedSpheres.includes(followUpAnswer) ? followUpAnswer : null)
+    : answers.find((sphere, index) => answers.indexOf(sphere) !== index);
+  const clearSignal = selectedSpheres.length === 1;
+
+  const followUp = needsFollowUp ? `
+    <div class="bg-white rounded-[24px] p-5 border border-ui-border space-y-3.5 shadow-sm">
+      <h4 class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Уточняющий вопрос • С чего начать</h4>
+      <p class="text-sm sm:text-base font-medium text-ui-dark italic">${SPHERE_NAVIGATOR_FOLLOW_UP.script}</p>
+      <div class="grid gap-2.5">
+        ${selectedSpheres.map(sphere => `
+          <button type="button" onclick="selectNavigatorAnswer('nav_q4', '${sphere}')" aria-pressed="${leadingSphere === sphere}"
+            class="w-full text-left rounded-2xl p-3.5 border-2 font-bold text-xs sm:text-sm text-ui-dark
+              ${leadingSphere === sphere ? 'border-ui-blue bg-ui-blueLight/40' : 'border-ui-border bg-ui-soft hover:border-ui-blue'}">
+            ${SPHERE_NAVIGATOR_FOLLOW_UP.options[sphere]}
+          </button>
+        `).join('')}
+        ${leadingSphere ? `
+          <button type="button" onclick="selectNavigatorAnswer('nav_q4', null)"
+            class="justify-self-start px-2 py-1 text-xs font-bold text-ui-blue hover:underline">
+            Пока трудно выбрать
+          </button>
+        ` : ''}
+      </div>
+    </div>
+  ` : '';
+
+  verdictBox.classList.remove('hidden');
+  if (!leadingSphere) {
+    verdictBox.innerHTML = `
+      <div class="space-y-4">
+        ${followUp}
+        <div class="rounded-[24px] bg-white border border-ui-border p-5 space-y-1.5">
+          <h4 class="font-extrabold text-ui-dark text-sm sm:text-base">Приоритет не определён</h4>
+          <p class="text-sm text-slate-700">В ответах проявился интерес к нескольким направлениям.</p>
+          <ul class="list-disc pl-5 text-sm text-slate-700">
+            ${selectedSpheres.map(sphere => `<li>${SPHERE_LABELS[sphere]}</li>`).join('')}
+          </ul>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  const directionId = leadingSphere === 'dev' ? 'it' : leadingSphere;
+  const direction = DIRECTIONS[directionId];
+  const directionName = direction?.name || SPHERE_LABELS[leadingSphere];
+  verdictBox.innerHTML = `
+    <div class="space-y-4">
+      ${followUp}
+      <div class="rounded-[24px] border p-5 sm:p-6 space-y-3
+        ${clearSignal ? 'bg-ui-greenLight border-emerald-200' : 'bg-amber-50 border-amber-200'}">
+        <h4 class="font-extrabold text-ui-dark text-sm sm:text-base">
+          ${clearSignal ? 'Чёткий сигнал · 3 балла' : 'Слабый сигнал · 2 балла'}
+        </h4>
+        <p class="text-sm text-slate-700">
+          ${clearSignal ? 'Стоит начать с направления' : 'Предварительный вариант —'} <b>«${directionName}»</b>.
+          ${clearSignal ? '' : 'Уточните, насколько клиенту интересно это направление.'}
+        </p>
+        ${direction ? `
+          <button type="button" onclick="confirmSphereDirect('${directionId}')"
+            class="px-5 py-3 rounded-2xl bg-ui-blue hover:bg-ui-blueHover text-white font-bold text-xs sm:text-sm shadow-sm transition-all">
+            Перейти к выбору профессии в направлении «${directionName}» ↓
+          </button>
+        ` : `
+          <p class="text-sm text-slate-700">
+            Подбор профессий в этом направлении пока в разработке. Если клиент хочет обсудить доступное направление, выберите его ниже.
+          </p>
+        `}
+      </div>
+    </div>
+  `;
 }
 
 function renderBlock02Hypothesis() {
