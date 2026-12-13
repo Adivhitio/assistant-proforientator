@@ -163,7 +163,7 @@ ${functionsLines}
 1. Стартовый капитал из опыта (${win.baseCapital}% базы) — ваши сильные стороны переносятся в фундамент новой работы.
 2. Комфортный рабочий день — ${ev.commOpt.clientNote}; главный фокус — ${ev.intOpt.clientNote}.
 3. Защита от нежелательной рутины — учтены ваши пожелания по тем задачам, которые хочется свести к минимуму.
-4. Технический баланс и цель — ${ev.techOpt.clientNote}; приоритет перехода: «${ev.motiveOpt.motiveShort}».
+4. Ваши интересы и цель — ${ev.techOpt.clientNote}; приоритет перехода: «${ev.motiveOpt.motiveShort}».
 
 🟢 ЧТО УЖЕ В ВАШЕМ АКТИВЕ (${win.baseCapital}%):
 ${capitalLines}
@@ -215,7 +215,9 @@ ${toolsLines}
         ? ev.lrDislikedObjs.map(p => p.label).join(', ')
         : '—';
       const resultLine = hasRecentLr ? ev.lrResultObj.label : '—';
-      const utpLine = ev.utpObjs.map(u => u.title).join('; ');
+      const criteria = ev.utpObjs.map(u => u.title);
+      if (ev.hasOtherCriterion) criteria.push(ev.utpNote ? `Другое: ${ev.utpNote}` : 'Другое');
+      const consultationLine = ev.consultationNotes ? `Дополнительные сведения о клиенте: ${ev.consultationNotes}\n` : '';
 
       const crmText = `[Итоги профориентации • Ассистент профориентолога]
 ${clientLine}Направление: ${activeDirForCrm.name}
@@ -226,19 +228,20 @@ ${clientLine}Направление: ${activeDirForCrm.name}
 ${sphereNoteLine}Главная причина перемен: ${ev.primaryTriggerObj?.label || 'Не указана'}
 Дополнительные причины: ${additionalTriggersLine}
 ${triggerNoteLine}Самостоятельные попытки: ${ev.selfAttemptObj.title}
-Опыт в Точке А: ${ev.allExperienced.join('; ') || 'Старт с нуля'}
+${consultationLine}Опыт в Точке А: ${ev.allExperienced.join('; ') || 'Старт с нуля'}
 Берет в будущее: ${ev.likedTasks.join(', ') || 'Не отмечено'}
 Нейтрально: ${ev.neutralTasks.join(', ') || 'Не отмечено'}
 Свести к минимуму: ${ev.avoidedTasks.join(', ') || 'Не отмечено'}
 Профиль Точки Б: ${ev.commOpt.badge} | ${ev.intOpt.badge} | ${ev.techOpt.badge}
 Главный мотив: ${ev.motiveOpt.motiveShort}
 Горизонт цели: ${ev.timelineObj.label} | Барьеры/страхи: ${fearsLine}
-Финансовая рамка: Текущий доход ${ev.incomeObj.label} (${ev.growthObj.title})
+Желаемый ежемесячный доход в первые два года: ${ev.incomeObj?.label || 'Не указан'}
+Возможности роста в нынешней сфере: ${ev.growthObj?.title || 'Не обсуждались'}
 Свежий опыт обучения: ${ev.lrExpObj.label}
 Что понравилось в обучении: ${likedLine}
 Что хотелось бы поменять: ${dislikedLine}
 Практический результат обучения: ${resultLine}
-Приоритеты УТП: ${utpLine}`;
+Критерии выбора обучения: ${criteria.join('; ') || 'Не указаны'}`;
 
       copyTextSafe(crmText, 'Сводка консультации скопирована для вставки в CRM!');
     }
