@@ -390,15 +390,28 @@ function renderBlock02Hypothesis() {
 // 12. ЭТАП 1 (ТОЧКА А): КОНТЕКСТ ПЕРЕМЕН + РЕНДЕР 8 КЛАСТЕРОВ + STICKY САЙДБАР
 // ---------------------------------------------------------------------
 function selectCurrentSphere(sphereId) {
-  state.context.currentSphere = sphereId;
-  renderStep1();
+  const context = state.context;
+  context.currentSphere = context.currentSphere === sphereId ? null : sphereId;
+  renderStep1ContextBlock();
 }
 
-function toggleChangeTrigger(triggerId) {
-  const idx = state.context.triggers.indexOf(triggerId);
-  if (idx > -1) state.context.triggers.splice(idx, 1);
-  else state.context.triggers.push(triggerId);
-  renderStep1();
+function selectPrimaryTrigger(triggerId) {
+  const context = state.context;
+  context.primaryTrigger = context.primaryTrigger === triggerId ? null : triggerId;
+  context.additionalTriggers = context.additionalTriggers.filter(id => id !== context.primaryTrigger);
+  renderStep1ContextBlock();
+}
+
+function toggleAdditionalTrigger(triggerId) {
+  const context = state.context;
+  if (triggerId === context.primaryTrigger) return;
+  const index = context.additionalTriggers.indexOf(triggerId);
+  if (index !== -1) {
+    context.additionalTriggers.splice(index, 1);
+  } else if (context.additionalTriggers.length < 2) {
+    context.additionalTriggers.push(triggerId);
+  }
+  renderStep1ContextBlock();
 }
 
 function selectSelfAttempt(attemptId) {
@@ -423,15 +436,31 @@ function setExperienceAttitude(clusterId, attitudeKey) {
   renderStep1();
 }
 
+function renderChangeTriggerOption(trigger, isSelected, handler, isDisabled = false) {
+  return `
+    <button type="button" onclick="${handler}('${trigger.id}')" aria-pressed="${isSelected}" ${isDisabled ? 'disabled' : ''}
+      class="text-left rounded-2xl px-4 py-3 border-2 transition-all flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold disabled:opacity-50
+        ${isSelected ? 'border-ui-blue bg-ui-blue text-white shadow-sm' : 'border-ui-border bg-ui-soft/70 enabled:hover:border-ui-blue text-slate-800'}">
+      <span>${trigger.label}</span>
+      ${isSelected ? '<i class="fa-solid fa-check text-[10px]" aria-hidden="true"></i>' : ''}
+    </button>
+  `;
+}
+
 function renderStep1ContextBlock() {
   const box = document.getElementById('step1-context-block');
   if (!box) return;
+
+  const context = state.context;
+  const showAdditionalTriggers = context.primaryTrigger || context.additionalTriggers.length > 0;
+  const additionalOpen = box.querySelector('#additional-change-triggers')?.open;
+  const hasOtherTrigger = context.primaryTrigger === 'other' || context.additionalTriggers.includes('other');
 
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-4">
       <div>
         <span class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">Блок 1.0 • Контекст Точки А</span>
-        <h2 class="text-lg sm:text-xl font-bold text-ui-dark mt-0.5">Контекст и триггер перемен</h2>
+        <h2 class="text-lg sm:text-xl font-bold text-ui-dark mt-0.5">Контекст и причины перемен</h2>
       </div>
       <span class="px-3 py-1 rounded-full text-xs font-bold bg-ui-blueLight text-ui-blue">
         3 последовательных вопроса
@@ -444,14 +473,14 @@ function renderStep1ContextBlock() {
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Расскажите коротко, в какой сфере и кем вы сейчас работаете?»
+          «Расскажите коротко, чем вы сейчас занимаетесь. Если работаете — в какой сфере и кем?»
         </p>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         ${CURRENT_SPHERES.map(sp => {
           const isSel = state.context.currentSphere === sp.id;
           return `
-            <button type="button" onclick="selectCurrentSphere('${sp.id}')"
+            <button type="button" onclick="selectCurrentSphere('${sp.id}')" aria-pressed="${isSel}"
               class="text-left rounded-2xl p-3.5 border-2 transition-all flex items-center gap-3 ${
                 isSel
                   ? 'border-ui-blue bg-ui-blueLight/40 text-ui-dark shadow-sm'
@@ -468,40 +497,53 @@ function renderStep1ContextBlock() {
           `;
         }).join('')}
       </div>
+      ${context.currentSphere === 'other' ? `
+        <label class="block text-xs sm:text-sm font-semibold text-ui-dark">
+          Уточните сферу или должность <span class="font-normal text-slate-500">(необязательно)</span>
+          <input type="text" value="${escapeHtml(context.sphereNote)}" oninput="state.context.sphereNote = this.value"
+            class="mt-1 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">
+        </label>
+      ` : ''}
     </div>
 
-    <!-- Подблок 2: Главный триггер перемен (строго 1 вопрос) -->
+    <!-- Подблок 2: Причины перемен -->
     <div class="space-y-3 pt-4 border-t border-ui-border">
-      <div class="flex items-center justify-between gap-2">
-        <span class="text-xs sm:text-sm font-bold text-ui-dark">2. Главный триггер перемен</span>
-        <span class="text-[11px] text-slate-400">Мультивыбор</span>
-      </div>
+      <div class="text-xs sm:text-sm font-bold text-ui-dark">2. Причины перемен</div>
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Что именно сейчас подтолкнуло вас задуматься о смене профессии или расширении навыков?»
+          «Что в первую очередь подтолкнуло вас задуматься о смене профессии или развитии навыков?»
         </p>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        ${CHANGE_TRIGGERS.map(tr => {
-          const isSel = state.context.triggers.includes(tr.id);
-          return `
-            <button type="button" onclick="toggleChangeTrigger('${tr.id}')"
-              class="text-left rounded-2xl px-4 py-3 border-2 transition-all flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold ${
-                isSel
-                  ? 'border-ui-blue bg-ui-blue text-white shadow-sm'
-                  : 'border-ui-border bg-ui-soft/70 hover:bg-white hover:border-slate-300 text-slate-800'
-              }">
-              <span>${tr.label}</span>
-              <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                isSel ? 'border-white bg-white/20 text-white' : 'border-slate-300 bg-white'
-              }">
-                ${isSel ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
-              </span>
-            </button>
-          `;
-        }).join('')}
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Главная причина перемен">
+        ${CHANGE_TRIGGERS.map(trigger =>
+          renderChangeTriggerOption(trigger, trigger.id === context.primaryTrigger, 'selectPrimaryTrigger')
+        ).join('')}
       </div>
+
+      ${showAdditionalTriggers ? `
+        <details id="additional-change-triggers" ${additionalOpen ? 'open' : ''}
+          class="rounded-2xl border border-ui-border bg-ui-soft px-4 py-3">
+          <summary class="cursor-pointer text-xs sm:text-sm font-bold text-ui-blue">
+            Добавить другие причины (${context.additionalTriggers.length} из 2)
+          </summary>
+          <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Дополнительные причины перемен">
+            ${CHANGE_TRIGGERS.filter(trigger => trigger.id !== context.primaryTrigger).map(trigger => {
+              const isSelected = context.additionalTriggers.includes(trigger.id);
+              return renderChangeTriggerOption(trigger, isSelected, 'toggleAdditionalTrigger',
+                !isSelected && context.additionalTriggers.length >= 2);
+            }).join('')}
+          </div>
+        </details>
+      ` : ''}
+
+      ${hasOtherTrigger ? `
+        <label class="block text-xs sm:text-sm font-semibold text-ui-dark">
+          Уточните причину <span class="font-normal text-slate-500">(необязательно)</span>
+          <input type="text" value="${escapeHtml(context.triggerNote)}" oninput="state.context.triggerNote = this.value"
+            class="mt-1 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">
+        </label>
+      ` : ''}
     </div>
 
     <!-- Подблок 3: Опыт самостоятельных попыток (строго 1 вопрос) -->
@@ -1368,12 +1410,8 @@ function renderStep4() {
 
   // 1. Блок «Резюмирование перед презентацией (Согласие клиента)»
   const recapGreeting = safeName ? `${safeName}, спасибо` : 'Спасибо';
-  const triggersText = ev.triggerObjs.length > 0
-    ? ev.triggerObjs.map(t => t.recapPhrase).join(' и ')
-    : 'хотите выйти на новый профессиональный уровень';
-  const incomeCeilingText = ev.growthObj.id === 'impossible'
-    ? `и на текущем месте уперлись в потолок (${ev.incomeObj.label})`
-    : `при текущем доходе ${ev.incomeObj.label} хотите сменить вектор развития`;
+  const sphereRecap = ev.sphereObj?.recapPhrase;
+  const primaryTriggerRecap = ev.primaryTriggerObj?.recapPhrase;
 
   document.getElementById('final-recap-agreement-block').innerHTML = `
     <div class="bg-white rounded-[24px] p-6 sm:p-7 border-2 border-ui-blue/25 shadow-sm space-y-4">
@@ -1391,9 +1429,19 @@ function renderStep4() {
           💬 Говорит менеджер (зачитываем и получаем подтверждение клиента)
         </div>
         <p class="text-sm sm:text-base text-ui-dark leading-relaxed">
-          «${recapGreeting}, что так подробно поделились! Давайте я кратко резюмирую всё, что мы обсудили, чтобы убедиться, что я всё верно понял: вы сейчас работаете в сфере <b>${ev.sphereObj.recapPhrase}</b>, задумались о переменах, потому что <b>${triggersText}</b>, ${incomeCeilingText}. В новой профессии вам важно, чтобы был <b>${ev.commOpt.clientNote}</b> и главный приоритет — <b>«${ev.motiveOpt.motiveShort.toLowerCase()}»</b>, а выйти на новый уровень вы хотели бы <b>${ev.timelineObj.recapPhrase}</b>. Всё верно?»
+          «${recapGreeting}, что поделились. Давайте подведём итог.
+          ${sphereRecap ? `<b>${sphereRecap}</b>.` : ''}
+          ${primaryTriggerRecap ? `Вы задумались о переменах прежде всего потому, что <b>вы ${primaryTriggerRecap}</b>.` : ''}
+          В новой профессии вам важно, чтобы был <b>${ev.commOpt.clientNote}</b> и главный приоритет — <b>«${ev.motiveOpt.motiveShort.toLowerCase()}»</b>, а выйти на новый уровень вы хотели бы <b>${ev.timelineObj.recapPhrase}</b>. Всё верно?»
         </p>
       </div>
+      ${ev.sphereNote || ev.triggerNote ? `
+        <div class="rounded-2xl border border-ui-border bg-ui-soft p-4 text-sm text-ui-dark space-y-1">
+          <p class="font-bold">Заметки менеджера</p>
+          ${ev.sphereNote ? `<p><b>Сфера или должность</b> — ${escapeHtml(ev.sphereNote)}</p>` : ''}
+          ${ev.triggerNote ? `<p><b>${ev.primaryTriggerObj?.id === 'other' ? 'Главная причина' : 'Дополнительная причина'}</b> — ${escapeHtml(ev.triggerNote)}</p>` : ''}
+        </div>
+      ` : ''}
     </div>
   `;
 

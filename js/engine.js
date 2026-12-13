@@ -36,8 +36,11 @@ function createCleanState() {
     sphereConfirmed: false,
     initialHypothesis: 'none',
     context: {
-      currentSphere: 'finance',
-      triggers: [],
+      currentSphere: null,
+      sphereNote: '',
+      primaryTrigger: null,
+      additionalTriggers: [],
+      triggerNote: '',
       selfAttempt: 'none_systematic'
     },
     experienceByDir: experienceByDir,
@@ -288,8 +291,11 @@ function extractClientEvidence() {
   const techOpt = wsQ[2].options.find(o => o.id === state.workstyle.ws_tech) || wsQ[2].options[0];
   const motiveOpt = wsQ[3].options.find(o => o.id === state.workstyle.ws_motive) || wsQ[3].options[0];
 
-  const sphereObj = CURRENT_SPHERES.find(s => s.id === state.context.currentSphere) || CURRENT_SPHERES[0];
-  const triggerObjs = CHANGE_TRIGGERS.filter(t => state.context.triggers.includes(t.id));
+  const { currentSphere, sphereNote, primaryTrigger, additionalTriggers, triggerNote } = state.context;
+  const sphereObj = CURRENT_SPHERES.find(s => s.id === currentSphere);
+  const primaryTriggerObj = CHANGE_TRIGGERS.find(t => t.id === primaryTrigger);
+  const additionalTriggerObjs = CHANGE_TRIGGERS.filter(t => additionalTriggers.includes(t.id));
+  const hasOtherTrigger = primaryTrigger === 'other' || additionalTriggers.includes('other');
   const selfAttemptObj = SELF_ATTEMPT_OPTIONS.find(a => a.id === state.context.selfAttempt) || SELF_ATTEMPT_OPTIONS[0];
   const timelineObj = TIMELINE_OPTIONS.find(t => t.id === state.workstyle.ws_timeline) || TIMELINE_OPTIONS[0];
   const selectedFears = FEAR_OPTIONS.filter(f => state.workstyle.ws_fears.includes(f.id));
@@ -312,7 +318,10 @@ function extractClientEvidence() {
     techOpt,
     motiveOpt,
     sphereObj,
-    triggerObjs,
+    sphereNote: currentSphere === 'other' ? sphereNote.trim() : '',
+    primaryTriggerObj,
+    additionalTriggerObjs,
+    triggerNote: hasOtherTrigger ? triggerNote.trim() : '',
     selfAttemptObj,
     timelineObj,
     fearObjs,
