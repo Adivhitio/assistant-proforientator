@@ -395,23 +395,18 @@ function selectCurrentSphere(sphereId) {
   renderStep1ContextBlock();
 }
 
-function selectPrimaryTrigger(triggerId) {
-  const context = state.context;
-  context.primaryTrigger = context.primaryTrigger === triggerId ? null : triggerId;
-  context.additionalTriggers = context.additionalTriggers.filter(id => id !== context.primaryTrigger);
-  renderStep1ContextBlock();
-}
+const MAX_CHANGE_TRIGGERS = 3;
 
-function toggleAdditionalTrigger(triggerId) {
-  const context = state.context;
-  if (triggerId === context.primaryTrigger) return;
-  const index = context.additionalTriggers.indexOf(triggerId);
+function toggleChangeTrigger(triggerId) {
+  const { triggers } = state.context;
+  const index = triggers.indexOf(triggerId);
   if (index !== -1) {
-    context.additionalTriggers.splice(index, 1);
-  } else if (context.additionalTriggers.length < 2) {
-    context.additionalTriggers.push(triggerId);
+    triggers.splice(index, 1);
+  } else if (triggers.length < MAX_CHANGE_TRIGGERS) {
+    triggers.push(triggerId);
   }
   renderStep1ContextBlock();
+  document.getElementById(`trigger-${triggerId}`)?.focus({ preventScroll: true });
 }
 
 function selectSelfAttempt(attemptId) {
@@ -436,14 +431,24 @@ function setExperienceAttitude(clusterId, attitudeKey) {
   renderStep1();
 }
 
-function renderChangeTriggerOption(trigger, isSelected, handler, isDisabled = false) {
+function renderChangeTriggerOption(trigger) {
+  const { triggers } = state.context;
+  const rank = triggers.indexOf(trigger.id);
+  const disabled = rank < 0 && triggers.length >= MAX_CHANGE_TRIGGERS;
+  const colors = rank === 0
+    ? 'border-emerald-500 bg-emerald-50 text-emerald-900 accent-emerald-600'
+    : rank > 0
+      ? 'border-yellow-400 bg-yellow-50 text-yellow-900 accent-yellow-600'
+      : 'border-ui-border bg-ui-soft/70 text-slate-800';
   return `
-    <button type="button" onclick="${handler}('${trigger.id}')" aria-pressed="${isSelected}" ${isDisabled ? 'disabled' : ''}
-      class="text-left rounded-2xl px-4 py-3 border-2 transition-all flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold disabled:opacity-50
-        ${isSelected ? 'border-ui-blue bg-ui-blue text-white shadow-sm' : 'border-ui-border bg-ui-soft/70 enabled:hover:border-ui-blue text-slate-800'}">
-      <span>${trigger.label}</span>
-      ${isSelected ? '<i class="fa-solid fa-check text-[10px]" aria-hidden="true"></i>' : ''}
-    </button>
+    <label class="flex items-center gap-3 rounded-2xl px-4 py-3 border-2 text-xs sm:text-sm font-semibold ${colors}
+      ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}">
+      <input type="checkbox" id="trigger-${trigger.id}" class="w-4 h-4 shrink-0"
+        onchange="toggleChangeTrigger('${trigger.id}')" ${rank >= 0 ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
+      <span>${trigger.label}
+        ${rank >= 0 ? `<span class="block text-xs font-bold">${rank === 0 ? 'Главная' : 'Дополнительная'}</span>` : ''}
+      </span>
+    </label>
   `;
 }
 
@@ -452,9 +457,7 @@ function renderStep1ContextBlock() {
   if (!box) return;
 
   const context = state.context;
-  const showAdditionalTriggers = context.primaryTrigger || context.additionalTriggers.length > 0;
-  const additionalOpen = box.querySelector('#additional-change-triggers')?.open;
-  const hasOtherTrigger = context.primaryTrigger === 'other' || context.additionalTriggers.includes('other');
+  const hasOtherTrigger = context.triggers.includes('other');
 
   box.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-ui-border pb-4">
@@ -512,30 +515,13 @@ function renderStep1ContextBlock() {
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Что в первую очередь подтолкнуло вас задуматься о смене профессии или развитии навыков?»
+          «Что подтолкнуло вас задуматься о смене профессии или развитии новых навыков? Что из этого для вас сейчас важнее всего?»
         </p>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Главная причина перемен">
-        ${CHANGE_TRIGGERS.map(trigger =>
-          renderChangeTriggerOption(trigger, trigger.id === context.primaryTrigger, 'selectPrimaryTrigger')
-        ).join('')}
+      <p class="text-xs text-slate-600">Отметьте до трёх причин. Первая станет главной. Чтобы изменить порядок, снимите галочки и отметьте причины заново.</p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Причины перемен">
+        ${CHANGE_TRIGGERS.map(renderChangeTriggerOption).join('')}
       </div>
-
-      ${showAdditionalTriggers ? `
-        <details id="additional-change-triggers" ${additionalOpen ? 'open' : ''}
-          class="rounded-2xl border border-ui-border bg-ui-soft px-4 py-3">
-          <summary class="cursor-pointer text-xs sm:text-sm font-bold text-ui-blue">
-            Добавить другие причины (${context.additionalTriggers.length} из 2)
-          </summary>
-          <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="Дополнительные причины перемен">
-            ${CHANGE_TRIGGERS.filter(trigger => trigger.id !== context.primaryTrigger).map(trigger => {
-              const isSelected = context.additionalTriggers.includes(trigger.id);
-              return renderChangeTriggerOption(trigger, isSelected, 'toggleAdditionalTrigger',
-                !isSelected && context.additionalTriggers.length >= 2);
-            }).join('')}
-          </div>
-        </details>
-      ` : ''}
 
       ${hasOtherTrigger ? `
         <label class="block text-xs sm:text-sm font-semibold text-ui-dark">
@@ -579,6 +565,26 @@ function renderStep1ContextBlock() {
         }).join('')}
       </div>
     </div>
+
+    <details id="consultation-prompts" class="rounded-2xl border border-ui-border bg-ui-soft p-4"
+      ${context.promptsOpen ? 'open' : ''} ontoggle="if (this.isConnected) state.context.promptsOpen = this.open">
+      <summary class="cursor-pointer text-sm font-bold text-ui-blue">💬 Дополнительные вопросы для консультации</summary>
+      <p class="mt-3 text-xs text-slate-600">Используйте по необходимости. Выберите вопросы, которые помогут лучше понять ситуацию клиента.</p>
+      <ul class="my-3 pl-5 list-disc space-y-1.5 text-sm text-ui-dark">
+        <li>Какие задачи вы выполняете на текущей работе или выполняли на предыдущей?</li>
+        <li>Что вам нравится в вашей работе, а что хотелось бы изменить?</li>
+        <li>Что именно заставило вас задуматься о смене профессии или развитии новых навыков?</li>
+        <li>Как давно вы об этом думаете?</li>
+        <li>Что до сих пор мешало сделать первый шаг?</li>
+        <li>Что изменилось сейчас?</li>
+      </ul>
+      <label class="block text-sm font-semibold text-ui-dark">Заметки менеджера
+        <span class="text-xs font-normal text-slate-500">(необязательно, только для менеджера и CRM)</span>
+        <textarea rows="4" oninput="state.context.consultationNotes = this.value"
+          placeholder="Зафиксируйте важные детали разговора с клиентом"
+          class="mt-2 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">${escapeHtml(context.consultationNotes)}</textarea>
+      </label>
+    </details>
   `;
 }
 
@@ -714,6 +720,9 @@ function renderStep1() {
 // 13. ЭТАП 2 (ТОЧКА Б): РЕНДЕР ВОПРОСОВ 2.1 – 2.8 + STICKY САЙДБАР
 // ---------------------------------------------------------------------
 function selectWorkstyleOption(qId, optId) {
+  if (qId === 'ws_income' && optId !== state.workstyle.ws_income) {
+    state.workstyle.ws_growth = null;
+  }
   state.workstyle[qId] = optId;
   renderStep2();
 }
@@ -884,32 +893,37 @@ function renderStep2() {
     </article>
   `;
 
-  // Вопрос 2.7 (ОТДЕЛЬНАЯ карточка, строго 1 вопрос): Текущий диапазон дохода
+  // Вопрос 2.7. Желаемый доход и зависящий от него вопрос 2.8.
+  const income = INCOME_RANGES.find(i => i.id === state.workstyle.ws_income);
+  const hasTarget = income?.min != null;
+  const growthOptions = CURRENT_GROWTH_OPTIONS.filter(g => !g.requiresTarget || hasTarget);
   const q27Html = `
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">
-          Вопрос 2.7 • Финансовая точка А
+          Вопрос 2.7 • Желаемый уровень дохода
         </span>
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-ui-greenLight text-ui-green">✓ Зафиксировано</span>
+      ${income ? `
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-ui-greenLight text-ui-green">✓ Зафиксировано</span>
+      ` : ''}
       </div>
 
       <h3 class="text-base sm:text-lg font-extrabold text-ui-dark">
-        Текущий диапазон дохода
+        Доход в месяц в новой профессии
       </h3>
 
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Подскажите, в каком диапазоне сейчас находится ваш доход на текущем месте? Можно не точную цифру, а примерный ориентир»
+          «На какой ежемесячный доход вы хотели бы выйти в течение первых двух лет работы в новой профессии? Можно назвать примерно.»
         </p>
       </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         ${INCOME_RANGES.map(inc => {
           const isSel = state.workstyle.ws_income === inc.id;
           return `
-            <button type="button" onclick="selectWorkstyleOption('ws_income', '${inc.id}')"
+            <button type="button" onclick="selectWorkstyleOption('ws_income', '${inc.id}')" aria-pressed="${isSel}"
               class="px-3 py-3 rounded-2xl border-2 text-xs sm:text-sm font-mono font-bold text-center transition-all ${
                 isSel
                   ? 'border-ui-blue bg-ui-blue text-white shadow-sm'
@@ -928,27 +942,31 @@ function renderStep2() {
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">
-          Вопрос 2.8 • Перспектива на текущей работе
+          Вопрос 2.8 • Возможности роста на текущем месте
         </span>
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-ui-greenLight text-ui-green">✓ Зафиксировано</span>
+      ${state.workstyle.ws_growth ? `
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-ui-greenLight text-ui-green">✓ Зафиксировано</span>
+      ` : ''}
       </div>
 
       <h3 class="text-base sm:text-lg font-extrabold text-ui-dark">
-        Перспектива роста на текущем месте
+        Рост дохода в нынешней сфере
       </h3>
 
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Позволит ли ваша текущая работа в обозримом будущем выйти на желаемый уровень дохода?»
+          ${hasTarget
+            ? '«Как вам кажется, насколько реально выйти на такой доход в те же сроки, если продолжать работать в вашей нынешней сфере?»'
+            : '«Как вы в целом оцениваете возможности роста дохода в вашей нынешней сфере?»'}
         </p>
       </div>
 
       <div class="space-y-2">
-        ${CURRENT_GROWTH_OPTIONS.map(gr => {
+        ${growthOptions.map(gr => {
           const isSel = state.workstyle.ws_growth === gr.id;
           return `
-            <button type="button" onclick="selectWorkstyleOption('ws_growth', '${gr.id}')"
+            <button type="button" onclick="selectWorkstyleOption('ws_growth', '${gr.id}')" aria-pressed="${isSel}"
               class="w-full text-left rounded-2xl p-3.5 sm:p-4 border-2 transition-all flex items-start gap-3 ${
                 isSel
                   ? 'border-ui-blue bg-ui-blueLight/40 text-ui-dark shadow-sm'
@@ -961,7 +979,6 @@ function renderStep2() {
               </span>
               <div class="space-y-0.5">
                 <div class="text-xs sm:text-sm font-bold">${gr.title}</div>
-                <p class="text-xs text-slate-600 leading-relaxed">${gr.desc}</p>
               </div>
             </button>
           `;
@@ -1025,10 +1042,6 @@ function selectLearningResult(val) {
 function toggleUtpPillar(pillarId) {
   const idx = state.learning.lr_utp.indexOf(pillarId);
   if (idx > -1) {
-    if (state.learning.lr_utp.length === 1) {
-      showToast('Должен остаться выбранным хотя бы один критерий обучения', true);
-      return;
-    }
     state.learning.lr_utp.splice(idx, 1);
   } else {
     state.learning.lr_utp.push(pillarId);
@@ -1213,16 +1226,15 @@ function renderStep3() {
         </div>
       </details>
 
-      <!-- 3 опоры УТП для фиксации приоритета клиента -->
       <div class="space-y-2.5">
         <div class="text-xs sm:text-sm font-bold text-ui-dark">
-          Отметьте ключевые приоритеты клиента из 3 опор УТП (подтянутся в презентацию):
+          Отметьте критерии, которые назвал клиент. Можно выбрать несколько вариантов.
         </div>
         <div class="space-y-2.5">
-          ${UTP_PILLARS.map(p => {
+          ${[...UTP_PILLARS, { id: 'other', title: 'Другое', icon: 'fa-pen' }].map(p => {
             const isSel = state.learning.lr_utp.includes(p.id);
             return `
-              <button type="button" onclick="toggleUtpPillar('${p.id}')"
+              <button type="button" onclick="toggleUtpPillar('${p.id}')" aria-pressed="${isSel}"
                 class="w-full text-left rounded-2xl p-4 border-2 transition-all flex items-start gap-3.5 ${
                   isSel
                     ? 'border-ui-blue bg-ui-blueLight/40 text-ui-dark shadow-sm'
@@ -1240,11 +1252,19 @@ function renderStep3() {
                       ${isSel ? '✓ Приоритет' : 'Выбрать'}
                     </span>
                   </div>
-                  <p class="text-xs text-slate-600 leading-relaxed">${p.desc}</p>
+                  ${p.desc ? `<p class="text-xs text-slate-600 leading-relaxed">${p.desc}</p>` : ''}
                 </div>
               </button>
             `;
           }).join('')}
+          ${state.learning.lr_utp.includes('other') ? `
+            <label class="block text-sm font-semibold text-ui-dark">Что ещё важно клиенту?
+              <span class="text-xs font-normal text-slate-500">(необязательно, только для менеджера и CRM)</span>
+              <textarea rows="2" oninput="state.learning.utpNote = this.value"
+                placeholder="Например, возможность учиться в выходные или доступ к материалам после окончания курса."
+                class="mt-2 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">${escapeHtml(state.learning.utpNote)}</textarea>
+            </label>
+          ` : ''}
         </div>
       </div>
     </article>
@@ -1270,8 +1290,7 @@ function renderStickySidebar(targetId, stepContext) {
   const leaveCount = clusters.filter(c => (expMap[c.id] && expMap[c.id].level > 0 && expMap[c.id].attitude === 'leave')).length;
 
   const wsAnswered = dir.workstyleQuestions.filter(q => Boolean(state.workstyle[q.id])).length;
-  const incomeObj = INCOME_RANGES.find(i => i.id === state.workstyle.ws_income) || INCOME_RANGES[1];
-  const utpCount = state.learning.lr_utp.length;
+  const incomeObj = INCOME_RANGES.find(i => i.id === state.workstyle.ws_income);
 
   let progressNumerator = expClustersCount;
   let progressDenominator = 8;
@@ -1281,10 +1300,6 @@ function renderStickySidebar(targetId, stepContext) {
     progressNumerator = wsAnswered;
     progressDenominator = 4;
     progressLabel = 'Заполнено вопросов профиля дня:';
-  } else if (stepContext === 3) {
-    progressNumerator = utpCount;
-    progressDenominator = 3;
-    progressLabel = 'Зафиксировано критериев УТП:';
   }
 
   const progressPct = Math.round((progressNumerator / progressDenominator) * 100);
@@ -1313,20 +1328,24 @@ function renderStickySidebar(targetId, stepContext) {
         <span class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">Онлайн-диагностика</span>
         <h3 class="text-base font-extrabold text-ui-dark mt-0.5">Живой расчет профиля</h3>
       </div>
-      <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-ui-bg text-slate-700">
-        ${progressNumerator} / ${progressDenominator}
-      </span>
+      ${stepContext !== 3 ? `
+        <span class="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-ui-bg text-slate-700">
+          ${progressNumerator} / ${progressDenominator}
+        </span>
+      ` : ''}
     </div>
 
-    <div class="space-y-1.5">
-      <div class="flex justify-between text-xs">
-        <span class="font-medium text-slate-500">${progressLabel}</span>
-        <span class="font-bold text-ui-dark">${progressNumerator} из ${progressDenominator}</span>
+      ${stepContext !== 3 ? `
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-xs">
+          <span class="font-medium text-slate-500">${progressLabel}</span>
+          <span class="font-bold text-ui-dark">${progressNumerator} из ${progressDenominator}</span>
+        </div>
+        <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full bg-ui-blue transition-all duration-300 rounded-full" style="width: ${progressPct}%"></div>
+        </div>
       </div>
-      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-        <div class="h-full bg-ui-blue transition-all duration-300 rounded-full" style="width: ${progressPct}%"></div>
-      </div>
-    </div>
+      ` : ''}
 
     <!-- Текущий сигнал лидирующего профиля -->
     <div class="rounded-2xl bg-ui-dark text-white p-4 space-y-2.5">
@@ -1340,7 +1359,7 @@ function renderStickySidebar(targetId, stepContext) {
       <p class="text-[11px] text-slate-300 leading-relaxed">
         ${stepContext === 1
           ? 'Предварительный сигнал по опыту. Решающее уточнение происходит на Этапе 2.'
-          : `Индекс склонности: ${lead.fitScore}% • Текущий доход: ${incomeObj.label}`}
+          : `Индекс склонности: ${lead.fitScore}% • Желаемый доход: ${incomeObj?.label || 'Не указан'}`}
       </p>
     </div>
 
@@ -1395,6 +1414,39 @@ function selectFinalProfessionSlot(slot) {
   renderStep4();
 }
 
+function describeIncomeTarget(ladder, target) {
+  const ranges = `Junior — ${ladder.junior.range}, Middle — ${ladder.middle.range} в месяц.`;
+  const caveat = 'Это ориентиры. Доход и сроки роста зависят от опыта, региона и работодателя.';
+  if (target?.min == null) {
+    return `Желаемый доход пока не определён. Обсудите с клиентом диапазоны зарплат. ${ranges} ${caveat}`;
+  }
+
+  // В обозначениях вида «130 000 – 245 000+ ₽» сравниваем указанные ориентиры.
+  // Знак «+» допускает предложения выше указанной суммы.
+  const levels = ['Junior', 'Middle'].map(name => {
+    const range = ladder[name.toLowerCase()].range;
+    const [min, max] = range.replace(/\s/g, '').match(/\d+/g)?.map(Number) || [];
+    return { name, min, max };
+  });
+  const goal = `Желаемый доход в первые два года — ${target.label} в месяц.`;
+  if (levels.some(level => !Number.isFinite(level.min) || !Number.isFinite(level.max))) {
+    return `${goal} ${ranges} ${caveat}`;
+  }
+
+  const matches = levels.filter(level => target.min <= level.max && target.max >= level.min);
+  let comparison;
+  if (matches.length) {
+    comparison = `Выбранный диапазон пересекается с ориентирами для ${matches.map(level => level.name).join(' и ')}.`;
+  } else if (levels.every(level => target.min > level.max)) {
+    comparison = 'Цель выше указанных ориентиров. Обсудите с клиентом реалистичность ожиданий, сроки и дальнейшие возможности роста.';
+  } else if (levels.every(level => target.max < level.min)) {
+    comparison = 'Выбранный диапазон ниже ориентиров для Junior и Middle. Обсудите условия на старте.';
+  } else {
+    comparison = 'Выбранный диапазон находится между ориентирами для Junior и Middle. Обсудите этапы роста.';
+  }
+  return `${goal} ${ranges} ${comparison} ${caveat}`;
+}
+
 function renderStep4() {
   switchFinalTab(state.finalTab);
 
@@ -1435,11 +1487,13 @@ function renderStep4() {
           В новой профессии вам важно, чтобы был <b>${ev.commOpt.clientNote}</b> и главный приоритет — <b>«${ev.motiveOpt.motiveShort.toLowerCase()}»</b>, а выйти на новый уровень вы хотели бы <b>${ev.timelineObj.recapPhrase}</b>. Всё верно?»
         </p>
       </div>
-      ${ev.sphereNote || ev.triggerNote ? `
+      ${ev.sphereNote || ev.triggerNote || ev.consultationNotes || ev.utpNote ? `
         <div class="rounded-2xl border border-ui-border bg-ui-soft p-4 text-sm text-ui-dark space-y-1">
           <p class="font-bold">Заметки менеджера</p>
           ${ev.sphereNote ? `<p><b>Сфера или должность</b> — ${escapeHtml(ev.sphereNote)}</p>` : ''}
           ${ev.triggerNote ? `<p><b>${ev.primaryTriggerObj?.id === 'other' ? 'Главная причина' : 'Дополнительная причина'}</b> — ${escapeHtml(ev.triggerNote)}</p>` : ''}
+          ${ev.consultationNotes ? `<p class="whitespace-pre-wrap break-words"><b>Дополнительные сведения о клиенте</b> — ${escapeHtml(ev.consultationNotes)}</p>` : ''}
+          ${ev.utpNote ? `<p class="whitespace-pre-wrap break-words"><b>Другой критерий выбора обучения</b> — ${escapeHtml(ev.utpNote)}</p>` : ''}
         </div>
       ` : ''}
     </div>
@@ -1825,15 +1879,8 @@ function renderStep4() {
     prof.presentation.comfort.base2
   ];
 
-  const juniorLowNum = parseInt(prof.salaryLadder.junior.range.replace(/\s+/g, ''), 10) || 75000;
-  const middleLowNum = parseInt(prof.salaryLadder.middle.range.replace(/\s+/g, ''), 10) || 140000;
-  const juniorDelta = Math.max(15000, juniorLowNum - ev.incomeObj.midpoint);
-  const middleDelta = Math.max(45000, middleLowNum - ev.incomeObj.midpoint);
-
-  const personalMoneyBullet = `Финансовый прирост к вашему текущему доходу (${ev.incomeObj.label}): выход на позицию Junior (${prof.salaryLadder.junior.range}) дает ориентировочно +${juniorDelta.toLocaleString('ru-RU')} ₽/мес., а на уровне Middle (${prof.salaryLadder.middle.range}) — от +${middleDelta.toLocaleString('ru-RU')} ₽/мес.${ev.growthObj.id === 'impossible' ? ' На текущем месте такой скачок за год недостижим.' : ''}`;
-
   const moneyItems = [
-    personalMoneyBullet,
+    describeIncomeTarget(prof.salaryLadder, ev.incomeObj),
     ...prof.presentation.money
   ];
 
@@ -1906,9 +1953,6 @@ function renderStep4() {
           Мостик к презентации программы и УТП компании
         </h2>
       </div>
-      <span class="px-3 py-1 rounded-full text-xs font-bold bg-ui-blueLight text-ui-blue">
-        Опор УТП: ${ev.utpObjs.length} из 3
-      </span>
     </div>
 
     <div class="speech-bubble rounded-2xl p-4 sm:p-5 space-y-1.5">
@@ -1918,22 +1962,24 @@ function renderStep4() {
       </p>
     </div>
 
-    <div class="space-y-3">
-      <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-        Аргументы по выбранным критериям клиента:
-      </div>
-      ${ev.utpObjs.map(u => `
-        <div class="rounded-2xl bg-ui-soft border border-ui-border p-4 sm:p-5 flex items-start gap-3.5">
-          <div class="w-9 h-9 rounded-xl bg-ui-blueLight text-ui-blue flex items-center justify-center text-sm shrink-0 mt-0.5">
-            <i class="fa-solid ${u.icon}"></i>
-          </div>
-          <div class="space-y-1">
-            <div class="font-bold text-ui-dark text-xs sm:text-sm">${u.title}</div>
-            <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">«${u.utpPitch}»</p>
-          </div>
+      ${ev.utpObjs.length ? `
+      <div class="space-y-3">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+          Аргументы по выбранным критериям клиента:
         </div>
-      `).join('')}
-    </div>
+        ${ev.utpObjs.map(u => `
+          <div class="rounded-2xl bg-ui-soft border border-ui-border p-4 sm:p-5 flex items-start gap-3.5">
+            <div class="w-9 h-9 rounded-xl bg-ui-blueLight text-ui-blue flex items-center justify-center text-sm shrink-0 mt-0.5">
+              <i class="fa-solid ${u.icon}"></i>
+            </div>
+            <div class="space-y-1">
+              <div class="font-bold text-ui-dark text-xs sm:text-sm">${u.title}</div>
+              <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">«${u.utpPitch}»</p>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+      ` : ''}
   `;
 
   // 8. Компактный блок «Вектор расширения профиля после старта»
@@ -2062,8 +2108,8 @@ function renderClientBonusMemo(win, expProf, ev) {
         : `Характер ежедневных задач совпадает с тем, что вам действительно комфортно и интересно развивать дальше.`
     },
     {
-      title: `4. Технический комфорт и приоритет «${ev.motiveOpt.motiveShort}»`,
-      text: `Стек профессии соответствует вашему выбору (${ev.techOpt.clientNote}) и напрямую ведет к главной цели перехода (${ev.timelineObj.recapPhrase}).`
+      title: `4. Ваши интересы и приоритет «${ev.motiveOpt.motiveShort}»`,
+      text: `При подборе профессии мы учли ваш ${ev.techOpt.clientNote}. Ваш ориентир — ${ev.timelineObj.recapPhrase}.`
     }
   ];
 
