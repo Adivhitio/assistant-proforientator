@@ -569,21 +569,17 @@ function renderStep1ContextBlock() {
     <details id="consultation-prompts" class="rounded-2xl border border-ui-border bg-ui-soft p-4"
       ${context.promptsOpen ? 'open' : ''} ontoggle="if (this.isConnected) state.context.promptsOpen = this.open">
       <summary class="cursor-pointer text-sm font-bold text-ui-blue">💬 Дополнительные вопросы для консультации</summary>
-      <p class="mt-3 text-xs text-slate-600">Используйте по необходимости. Выберите вопросы, которые помогут лучше понять ситуацию клиента.</p>
-      <ul class="my-3 pl-5 list-disc space-y-1.5 text-sm text-ui-dark">
-        <li>Какие задачи вы выполняете на текущей работе или выполняли на предыдущей?</li>
-        <li>Что вам нравится в вашей работе, а что хотелось бы изменить?</li>
-        <li>Что именно заставило вас задуматься о смене профессии или развитии новых навыков?</li>
-        <li>Как давно вы об этом думаете?</li>
-        <li>Что до сих пор мешало сделать первый шаг?</li>
-        <li>Что изменилось сейчас?</li>
-      </ul>
-      <label class="block text-sm font-semibold text-ui-dark">Заметки менеджера
-        <span class="text-xs font-normal text-slate-500">(необязательно, только для менеджера и CRM)</span>
-        <textarea rows="4" oninput="state.context.consultationNotes = this.value"
-          placeholder="Зафиксируйте важные детали разговора с клиентом"
-          class="mt-2 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">${escapeHtml(context.consultationNotes)}</textarea>
-      </label>
+      <p class="mt-3 text-xs text-slate-600">Задавайте вопросы по необходимости. Ответы попадут в заметки менеджера и сводку для CRM.</p>
+      <div class="mt-3 space-y-3">
+        ${CONSULTATION_QUESTIONS.map(({ id, question }) => `
+          <label class="block text-sm font-semibold text-ui-dark">
+            ${question}
+            <textarea rows="2" oninput="state.context.consultationAnswers['${id}'] = this.value"
+              class="mt-1.5 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">
+${escapeHtml(context.consultationAnswers[id] || '')}</textarea>
+          </label>
+        `).join('')}
+      </div>
     </details>
   `;
 }
@@ -1487,12 +1483,14 @@ function renderStep4() {
           В новой профессии вам важно, чтобы был <b>${ev.commOpt.clientNote}</b> и главный приоритет — <b>«${ev.motiveOpt.motiveShort.toLowerCase()}»</b>, а выйти на новый уровень вы хотели бы <b>${ev.timelineObj.recapPhrase}</b>. Всё верно?»
         </p>
       </div>
-      ${ev.sphereNote || ev.triggerNote || ev.consultationNotes || ev.utpNote ? `
+      ${ev.sphereNote || ev.triggerNote || ev.answeredConsultationQuestions.length || ev.utpNote ? `
         <div class="rounded-2xl border border-ui-border bg-ui-soft p-4 text-sm text-ui-dark space-y-1">
           <p class="font-bold">Заметки менеджера</p>
           ${ev.sphereNote ? `<p><b>Сфера или должность</b> — ${escapeHtml(ev.sphereNote)}</p>` : ''}
           ${ev.triggerNote ? `<p><b>${ev.primaryTriggerObj?.id === 'other' ? 'Главная причина' : 'Дополнительная причина'}</b> — ${escapeHtml(ev.triggerNote)}</p>` : ''}
-          ${ev.consultationNotes ? `<p class="whitespace-pre-wrap break-words"><b>Дополнительные сведения о клиенте</b> — ${escapeHtml(ev.consultationNotes)}</p>` : ''}
+          ${ev.answeredConsultationQuestions.map(({ question, answer }) => `
+            <p><b>${question}</b><span class="block whitespace-pre-wrap break-words">${escapeHtml(answer)}</span></p>
+          `).join('')}
           ${ev.utpNote ? `<p class="whitespace-pre-wrap break-words"><b>Другой критерий выбора обучения</b> — ${escapeHtml(ev.utpNote)}</p>` : ''}
         </div>
       ` : ''}
