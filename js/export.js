@@ -217,7 +217,10 @@ ${toolsLines}
       const resultLine = hasRecentLr ? ev.lrResultObj.label : '—';
       const criteria = ev.utpObjs.map(u => u.title);
       if (ev.hasOtherCriterion) criteria.push(ev.utpNote ? `Другое: ${ev.utpNote}` : 'Другое');
-      const consultationLine = ev.consultationNotes ? `Дополнительные сведения о клиенте: ${ev.consultationNotes}\n` : '';
+      const consultationLines = ev.answeredConsultationQuestions.map(({ question, answer }) => `${question}\n${answer}`);
+      const consultationBlock = consultationLines.length
+        ? `Дополнительные сведения о клиенте\n${consultationLines.join('\n\n')}\n`
+        : '';
 
       const crmText = `[Итоги профориентации • Ассистент профориентолога]
 ${clientLine}Направление: ${activeDirForCrm.name}
@@ -228,7 +231,7 @@ ${clientLine}Направление: ${activeDirForCrm.name}
 ${sphereNoteLine}Главная причина перемен: ${ev.primaryTriggerObj?.label || 'Не указана'}
 Дополнительные причины: ${additionalTriggersLine}
 ${triggerNoteLine}Самостоятельные попытки: ${ev.selfAttemptObj.title}
-${consultationLine}Опыт в Точке А: ${ev.allExperienced.join('; ') || 'Старт с нуля'}
+${consultationBlock}Опыт в Точке А: ${ev.allExperienced.join('; ') || 'Старт с нуля'}
 Берет в будущее: ${ev.likedTasks.join(', ') || 'Не отмечено'}
 Нейтрально: ${ev.neutralTasks.join(', ') || 'Не отмечено'}
 Свести к минимуму: ${ev.avoidedTasks.join(', ') || 'Не отмечено'}
