@@ -40,7 +40,7 @@ function createCleanState() {
       sphereNote: '',
       triggers: [], // В порядке выбора. Первая причина — главная.
       promptsOpen: false,
-      consultationNotes: '',
+      consultationAnswers: {},
       triggerNote: '',
       selfAttempt: 'none_systematic'
     },
@@ -293,7 +293,10 @@ function extractClientEvidence() {
   const techOpt = wsQ[2].options.find(o => o.id === state.workstyle.ws_tech) || wsQ[2].options[0];
   const motiveOpt = wsQ[3].options.find(o => o.id === state.workstyle.ws_motive) || wsQ[3].options[0];
 
-  const { currentSphere, sphereNote, triggers, triggerNote, consultationNotes } = state.context;
+  const { currentSphere, sphereNote, triggers, triggerNote, consultationAnswers } = state.context;
+  const answeredConsultationQuestions = CONSULTATION_QUESTIONS
+    .map(({ id, question }) => ({ question, answer: (consultationAnswers[id] || '').trim() }))
+    .filter(({ answer }) => answer);
   const sphereObj = CURRENT_SPHERES.find(s => s.id === currentSphere);
   const [primaryTriggerObj, ...additionalTriggerObjs] = triggers.map(id => CHANGE_TRIGGERS.find(t => t.id === id));
   const hasOtherTrigger = triggers.includes('other');
@@ -324,7 +327,7 @@ function extractClientEvidence() {
     primaryTriggerObj,
     additionalTriggerObjs,
     triggerNote: hasOtherTrigger ? triggerNote.trim() : '',
-    consultationNotes: consultationNotes.trim(),
+    answeredConsultationQuestions,
     selfAttemptObj,
     timelineObj,
     fearObjs,
