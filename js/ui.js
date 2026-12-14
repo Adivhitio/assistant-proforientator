@@ -136,6 +136,10 @@ function confirmSphereDirect(dirId) {
     state.workstyle.ws_interest = null;
     state.workstyle.ws_tech = null;
     state.workstyle.ws_motive = null;
+    state.learning.lr_exp = [];
+    state.learning.otherLearningNote = '';
+    state.learning.recentLearning = null;
+    clearLearningDetails();
   }
 
   syncHeaderDirectionUI();
@@ -409,11 +413,6 @@ function toggleChangeTrigger(triggerId) {
   document.getElementById(`trigger-${triggerId}`)?.focus({ preventScroll: true });
 }
 
-function selectSelfAttempt(attemptId) {
-  state.context.selfAttempt = attemptId;
-  renderStep1();
-}
-
 function setExperienceLevel(clusterId, levelNum) {
   const expMap = ensureExperienceMap(state.activeDirection);
   if (!expMap[clusterId]) expMap[clusterId] = { level: 0, attitude: 'like' };
@@ -466,7 +465,7 @@ function renderStep1ContextBlock() {
         <h2 class="text-lg sm:text-xl font-bold text-ui-dark mt-0.5">Контекст и причины перемен</h2>
       </div>
       <span class="px-3 py-1 rounded-full text-xs font-bold bg-ui-blueLight text-ui-blue">
-        3 последовательных вопроса
+        2 основных вопроса
       </span>
     </div>
 
@@ -530,40 +529,6 @@ function renderStep1ContextBlock() {
             class="mt-1 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">
         </label>
       ` : ''}
-    </div>
-
-    <!-- Подблок 3: Опыт самостоятельных попыток (строго 1 вопрос) -->
-    <div class="space-y-3 pt-4 border-t border-ui-border">
-      <div class="text-xs sm:text-sm font-bold text-ui-dark">3. Опыт самостоятельных попыток</div>
-      <div class="speech-bubble rounded-2xl p-4 space-y-1">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
-        <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Пробовали ли вы уже осваивать новое направление самостоятельно — по статьям, видео или другим материалам?»
-        </p>
-      </div>
-      <div class="space-y-2">
-        ${SELF_ATTEMPT_OPTIONS.map(opt => {
-          const isSel = state.context.selfAttempt === opt.id;
-          return `
-            <button type="button" onclick="selectSelfAttempt('${opt.id}')"
-              class="w-full text-left rounded-2xl p-3.5 sm:p-4 border-2 transition-all flex items-start gap-3 ${
-                isSel
-                  ? 'border-ui-blue bg-ui-blueLight/40 text-ui-dark shadow-sm'
-                  : 'border-ui-border bg-ui-soft/70 hover:bg-white hover:border-slate-300 text-slate-800'
-              }">
-              <span class="w-5 h-5 rounded-full border flex items-center justify-center shrink-0 mt-0.5 ${
-                isSel ? 'border-ui-blue bg-ui-blue text-white' : 'border-slate-300 bg-white'
-              }">
-                ${isSel ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
-              </span>
-              <div class="space-y-0.5">
-                <div class="text-xs sm:text-sm font-bold">${opt.title}</div>
-                <p class="text-xs text-slate-600 leading-relaxed">${opt.desc}</p>
-              </div>
-            </button>
-          `;
-        }).join('')}
-      </div>
     </div>
 
     <details id="consultation-prompts" class="rounded-2xl border border-ui-border bg-ui-soft p-4"
@@ -988,45 +953,45 @@ function renderStep2() {
 }
 
 // ---------------------------------------------------------------------
-// 14. ЭТАП 3: ОПЫТ ОБУЧЕНИЯ И КРИТЕРИИ ВЫБОРА КУРСА (5 ОДИНОЧНЫХ ВОПРОСОВ)
+// 14. ЭТАП 3: ОПЫТ ОБУЧЕНИЯ И КРИТЕРИИ ВЫБОРА КУРСА
 // ---------------------------------------------------------------------
-function selectLearningExp(val) {
-  state.learning.lr_exp = val;
-  if (val === 'no_recent') {
-    state.learning.lr_liked = ['no_positive'];
-    state.learning.lr_disliked = ['all_good'];
-    state.learning.lr_result = 'no_exp';
-  } else {
-    state.learning.lr_liked = state.learning.lr_liked.filter(x => x !== 'no_positive');
-    state.learning.lr_disliked = state.learning.lr_disliked.filter(x => x !== 'all_good');
-    if (state.learning.lr_result === 'no_exp') {
-      state.learning.lr_result = 'partial_no_system';
-    }
-  }
+function clearLearningDetails() {
+  state.learning.lr_liked = [];
+  state.learning.lr_disliked = [];
+  state.learning.lr_result = null;
+}
+
+// Вариант «Пока только присматриваюсь» и ответы «Всё устраивало»
+// и «Ничего особенно не понравилось» исключают остальные в своей группе.
+function toggleLearningChoice(selected, id, exclusiveId) {
+  if (selected.includes(id)) return selected.filter(value => value !== id);
+  if (id === exclusiveId) return [id];
+  return [...selected.filter(value => value !== exclusiveId), id];
+}
+
+function selectLearningExp(id) {
+  const learning = state.learning;
+  const previousScope = getLearningScope(learning);
+  learning.lr_exp = toggleLearningChoice(learning.lr_exp, id, 'exploring');
+  learning.recentLearning = null;
+  if (!learning.lr_exp.includes('other')) learning.otherLearningNote = '';
+  if (previousScope !== getLearningScope(learning)) clearLearningDetails();
+  renderStep3();
+}
+
+function selectRecentLearning(answer) {
+  state.learning.recentLearning = answer;
+  if (!answer) clearLearningDetails();
   renderStep3();
 }
 
 function toggleLearningLiked(chipId) {
-  if (chipId === 'no_positive') {
-    state.learning.lr_liked = ['no_positive'];
-  } else {
-    state.learning.lr_liked = state.learning.lr_liked.filter(x => x !== 'no_positive');
-    const idx = state.learning.lr_liked.indexOf(chipId);
-    if (idx > -1) state.learning.lr_liked.splice(idx, 1);
-    else state.learning.lr_liked.push(chipId);
-  }
+  state.learning.lr_liked = toggleLearningChoice(state.learning.lr_liked, chipId, 'no_positive');
   renderStep3();
 }
 
 function toggleLearningDisliked(chipId) {
-  if (chipId === 'all_good') {
-    state.learning.lr_disliked = ['all_good'];
-  } else {
-    state.learning.lr_disliked = state.learning.lr_disliked.filter(x => x !== 'all_good');
-    const idx = state.learning.lr_disliked.indexOf(chipId);
-    if (idx > -1) state.learning.lr_disliked.splice(idx, 1);
-    else state.learning.lr_disliked.push(chipId);
-  }
+  state.learning.lr_disliked = toggleLearningChoice(state.learning.lr_disliked, chipId, 'all_good');
   renderStep3();
 }
 
@@ -1049,9 +1014,10 @@ function renderStep3() {
   const container = document.getElementById('step3-learning-column');
   if (!container) return;
 
-  const hasRecentExp = state.learning.lr_exp !== 'no_recent';
+  const learning = state.learning;
+  const scope = getLearningScope(learning);
 
-  const expandedLearningBlocks = hasRecentExp ? `
+  const expandedLearningBlocks = scope ? `
     <!-- Вопрос 3.2 (ОТДЕЛЬНАЯ карточка, строго 1 вопрос): Что особенно понравилось -->
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4 fade-in">
       <div class="flex items-center justify-between gap-2">
@@ -1062,7 +1028,7 @@ function renderStep3() {
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Что вам особенно понравилось и помогло в этом обучении?»
+          «Что вам понравилось и помогало учиться?»
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2">
@@ -1090,14 +1056,14 @@ function renderStep3() {
     <!-- Вопрос 3.3 (ОТДЕЛЬНАЯ карточка, строго 1 вопрос): Что хотелось бы поменять -->
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4 fade-in">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.3 • Точки разочарования</span>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.3 • Трудности в обучении</span>
         <span class="text-[11px] text-slate-400 font-semibold">Мультивыбор</span>
       </div>
       <h3 class="text-base sm:text-lg font-extrabold text-ui-dark">Что хотелось бы поменять в обучении</h3>
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «А что в этом обучении не устраивало или чего вам больше всего не хватало?»
+          «С какими трудностями вы столкнулись? Чего не хватало?»
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2">
@@ -1125,14 +1091,14 @@ function renderStep3() {
     <!-- Вопрос 3.4 (строго 1 вопрос): Практический результат прошлого обучения -->
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4 fade-in">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.4 • Практический выхлоп</span>
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-ui-greenLight text-ui-green">✓ Зафиксировано</span>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.4 • Результат обучения</span>
+        ${learning.lr_result ? '<span class="text-xs font-bold text-ui-green">✓ Зафиксировано</span>' : ''}
       </div>
       <h3 class="text-base sm:text-lg font-extrabold text-ui-dark">Практический результат прошлого обучения</h3>
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Удалось ли применить полученные тогда знания на практике и получить результат?»
+          «Что удалось освоить и применить на практике?»
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2.5">
@@ -1152,43 +1118,61 @@ function renderStep3() {
         }).join('')}
       </div>
     </article>
-  ` : `
-    <div class="rounded-2xl bg-ui-soft border border-dashed border-slate-300 px-5 py-4 flex items-center gap-3 text-xs sm:text-sm text-slate-500">
-      <i class="fa-solid fa-compress text-slate-400"></i>
-      <span>Вопросы <b>3.2 – 3.4</b> свернуты, так как свежего опыта обучения нет. Переходите сразу к <b>Вопросу 3.5</b> (критерии выбора курса).</span>
-    </div>
-  `;
+  ` : '';
 
   container.innerHTML = `
-    <!-- Вопрос 3.1 (строго 1 вопрос): Свежий опыт обучения -->
+    <!-- Вопрос 3.1. Опыт в направлении и уточнение о другом обучении -->
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.1 • Бэкграунд обучения</span>
-        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-ui-greenLight text-ui-green">✓ Зафиксировано</span>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.1 • Предыдущий опыт обучения</span>
+        <span class="text-xs text-slate-500">Можно выбрать несколько вариантов</span>
       </div>
-      <h3 class="text-base sm:text-lg font-extrabold text-ui-dark">Свежий опыт обучения (за последние 2–3 года)</h3>
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Был ли у вас за последние пару лет свежий опыт дополнительного обучения — онлайн-курсы, интенсивы, повышение квалификации или системное самообучение?»
+          «Вы уже пробовали что-то изучать в этом направлении? Самостоятельно, на курсах или каким-то другим способом?»
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2.5">
         ${LEARNING_EXP_OPTIONS.map(opt => {
-          const isSel = state.learning.lr_exp === opt.id;
+          const isSel = learning.lr_exp.includes(opt.id);
           return `
-            <button type="button" onclick="selectLearningExp('${opt.id}')"
+            <button type="button" onclick="selectLearningExp('${opt.id}')" aria-pressed="${isSel}"
               class="w-full text-left rounded-2xl p-4 border-2 transition-all flex items-center justify-between gap-3 text-xs sm:text-sm font-bold ${
                 isSel
                   ? 'border-ui-blue bg-ui-blueLight/40 text-ui-dark shadow-sm'
                   : 'border-ui-border bg-ui-soft/70 hover:bg-white text-slate-700'
               }">
               <span>${opt.label}</span>
-              ${isSel ? '<i class="fa-solid fa-circle-check text-ui-blue"></i>' : ''}
+              <span aria-hidden="true" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${isSel ? 'bg-ui-blue border-ui-blue text-white' : 'border-slate-300 bg-white'}">
+                ${isSel ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
+              </span>
             </button>
           `;
         }).join('')}
       </div>
+      ${learning.lr_exp.includes('other') ? `
+        <label class="block text-sm font-semibold text-ui-dark">Как ещё изучали направление?
+          <span class="text-xs font-normal text-slate-500">(необязательно, для менеджера и CRM)</span>
+          <textarea rows="2" oninput="state.learning.otherLearningNote = this.value"
+            class="mt-1 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">${escapeHtml(learning.otherLearningNote)}</textarea>
+        </label>
+      ` : ''}
+      ${learning.lr_exp.includes('exploring') ? `
+        <div class="speech-bubble rounded-2xl p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
+          <p class="text-xs sm:text-sm text-ui-dark">«А если говорить об обучении в целом, проходили ли вы за последние пару лет какие-нибудь курсы или программы?»</p>
+        </div>
+        <div class="flex gap-2">
+          ${[true, false].map(answer => `
+            <button type="button" onclick="selectRecentLearning(${answer})" aria-pressed="${learning.recentLearning === answer}"
+              class="flex-1 rounded-2xl border-2 py-3 text-sm font-bold ${learning.recentLearning === answer
+                ? 'border-ui-blue bg-ui-blue text-white' : 'border-ui-border bg-ui-soft hover:bg-white'}">
+              ${answer ? 'Да' : 'Нет'}
+            </button>
+          `).join('')}
+        </div>
+      ` : ''}
     </article>
 
     ${expandedLearningBlocks}
@@ -1205,7 +1189,7 @@ function renderStep3() {
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Что для вас наиболее важно при выборе программы обучения сейчас?»
+          «Что для вас сейчас особенно важно при выборе программы обучения?»
         </p>
       </div>
 
@@ -1483,7 +1467,7 @@ function renderStep4() {
           В новой профессии вам важно, чтобы был <b>${ev.commOpt.clientNote}</b> и главный приоритет — <b>«${ev.motiveOpt.motiveShort.toLowerCase()}»</b>, а выйти на новый уровень вы хотели бы <b>${ev.timelineObj.recapPhrase}</b>. Всё верно?»
         </p>
       </div>
-      ${ev.sphereNote || ev.triggerNote || ev.answeredConsultationQuestions.length || ev.utpNote ? `
+      ${ev.sphereNote || ev.triggerNote || ev.answeredConsultationQuestions.length || ev.otherLearningNote || ev.utpNote ? `
         <div class="rounded-2xl border border-ui-border bg-ui-soft p-4 text-sm text-ui-dark space-y-1">
           <p class="font-bold">Заметки менеджера</p>
           ${ev.sphereNote ? `<p><b>Сфера или должность</b> — ${escapeHtml(ev.sphereNote)}</p>` : ''}
@@ -1491,6 +1475,7 @@ function renderStep4() {
           ${ev.answeredConsultationQuestions.map(({ question, answer }) => `
             <p><b>${question}</b><span class="block whitespace-pre-wrap break-words">${escapeHtml(answer)}</span></p>
           `).join('')}
+          ${ev.otherLearningNote ? `<p class="whitespace-pre-wrap break-words"><b>Другой опыт обучения</b> — ${escapeHtml(ev.otherLearningNote)}</p>` : ''}
           ${ev.utpNote ? `<p class="whitespace-pre-wrap break-words"><b>Другой критерий выбора обучения</b> — ${escapeHtml(ev.utpNote)}</p>` : ''}
         </div>
       ` : ''}
@@ -1812,16 +1797,12 @@ function renderStep4() {
     reason3Text = `«Третья причина — отсутствие накопленной усталости от старой рутины: вы сразу осваиваете современные, выстроенные подходы к работе без необходимости переучиваться со старых привычек».`;
   }
 
-  const selfAttemptBridge = ev.selfAttemptObj.id !== 'none_systematic'
-    ? ` Учитывая, что вы уже пробовали разбираться самостоятельно и уперлись в нехватку структуры и наставника, выстроенный трек с практикой закроет этот пробел.`
-    : '';
-
   const activeFears = ev.fearObjs.filter(f => f.id !== 'no_fears');
   const fearReasonPart = activeFears.length > 0
     ? `и отметили опасения (${activeFears.map(f => `«${f.label.toLowerCase()}»`).join(', ')}) — здесь важно знать, что ${activeFears.map(f => f.reassurance).join('; кроме того, ')}`
     : `и отметили, что серьезных опасений нет — ${ev.fearObjs[0].reassurance}`;
 
-  const reason4Text = `«Четвертая причина — снятие ваших барьеров и выход к цели <b>${ev.timelineObj.recapPhrase}</b>. Вы обозначили <b>${ev.techOpt.clientNote}</b> ${fearReasonPart}.${selfAttemptBridge}»`;
+  const reason4Text = `«Четвертая причина — снятие ваших барьеров и выход к цели <b>${ev.timelineObj.recapPhrase}</b>. Вы обозначили <b>${ev.techOpt.clientNote}</b> ${fearReasonPart}.»`;
 
   const reasonsData = [
     {
@@ -1927,20 +1908,27 @@ function renderStep4() {
   `;
 
   // 7. Мостик к презентации программы и УТП компании (на основе Этапа 3)
-  const likedMentions = ev.lrLikedObjs.filter(p => p.id !== 'no_positive');
-  const dislikedMentions = ev.lrDislikedObjs.filter(p => p.id !== 'all_good');
-
-  let pastLearningContext = '';
-  if (ev.lrExpObj.id === 'no_recent') {
-    pastLearningContext = 'Поскольку свежего опыта дополнительного обучения за последние пару лет у вас не было, критически важно, чтобы старт был бережным, структурным и с постоянной поддержкой наставника.';
+  const liked = ev.lrLikedObjs.filter(item => item.id !== 'no_positive');
+  const tips = ev.lrDislikedObjs.filter(item => item.tip).map(item => item.tip);
+  const studiedIndependently = ev.lrExpObjs.some(item => item.id === 'self_study');
+  const satisfied = ev.lrDislikedObjs.some(item => item.id === 'all_good');
+  const learningScript = [];
+  if (studiedIndependently) {
+    learningScript.push('Вы уже изучали это направление самостоятельно.');
+  }
+  const hasPractice = ev.learningScope === 'direction' && ['practice', 'applied'].includes(ev.lrResultObj?.id);
+  if (hasPractice) {
+    learningScript.push('При выборе программы учтём задачи, с которыми вы уже справлялись на практике.');
+  }
+  if (liked.length) {
+    learningScript.push(`Вы отметили, что вам помогали такие условия, как ${liked.map(item => item.label.toLowerCase()).join(', ')}.`);
+  }
+  if (studiedIndependently && satisfied) {
+    learningScript.push('Что вы хотели бы получить от курса в дополнение к самостоятельным занятиям?');
+  } else if (tips.length) {
+    learningScript.push('Давайте обсудим, что раньше вызывало трудности и как с этим можно справиться на курсе.');
   } else {
-    const likedPart = likedMentions.length > 0
-      ? `В недавнем обучении вам помогли: <b>${likedMentions.map(p => p.label.toLowerCase()).join('; ')}</b> — мы обязательно сохраним эти сильные стороны. `
-      : '';
-    const dislikedPart = dislikedMentions.length > 0
-      ? `При этом вы отметили, чего не хватило: <b>${dislikedMentions.map(p => p.label.toLowerCase()).join('; ')}</b> (итог: «${ev.lrResultObj.label.toLowerCase()}»). Именно поэтому мы выстроили процесс так, чтобы исключить эти риски.`
-      : `Вы уже имеете свежий опыт обучения («${ev.lrExpObj.label.toLowerCase()}») и четко понимаете ценность системного подхода.`;
-    pastLearningContext = likedPart + dislikedPart;
+    learningScript.push('Давайте посмотрим, как проходит обучение и насколько вам подходит такой формат.');
   }
 
   document.getElementById('final-learning-utp-block').innerHTML = `
@@ -1956,9 +1944,18 @@ function renderStep4() {
     <div class="speech-bubble rounded-2xl p-4 sm:p-5 space-y-1.5">
       <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер (связка с прошлым опытом обучения)</div>
       <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-        «${pastLearningContext}»
+        «${learningScript.join(' ')}»
       </p>
     </div>
+
+    ${tips.length ? `
+      <div class="rounded-2xl bg-ui-soft p-4 text-sm text-ui-dark">
+        <p class="font-bold">На чём сделать акцент при презентации программы</p>
+        <ul class="mt-2 list-disc space-y-1 pl-5">
+          ${tips.map(tip => `<li>${tip}</li>`).join('')}
+        </ul>
+      </div>
+    ` : ''}
 
       ${ev.utpObjs.length ? `
       <div class="space-y-3">
