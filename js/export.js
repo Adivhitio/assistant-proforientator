@@ -207,14 +207,17 @@ ${toolsLines}
       const triggerNoteLine = ev.triggerNote ? `Уточнение менеджера (${ev.primaryTriggerObj?.id === 'other' ? 'главная' : 'дополнительная'} причина): ${ev.triggerNote}\n` : '';
       const additionalTriggersLine = ev.additionalTriggerObjs.map(trigger => trigger.label).join(', ') || 'Не указаны';
       const fearsLine = ev.fearObjs.map(f => f.label).join('; ');
-      const learningLines = ev.lrExpObjs.map(option => option.label);
-      const learningSummary = [`Опыт в выбранном направлении: ${learningLines.join('; ') || 'Не уточняли'}`];
-      if (ev.recentLearning !== null) {
-        learningSummary.push(`Другое обучение за последние пару лет: ${ev.recentLearning ? 'Да' : 'Нет'}`);
+      const learningSummary = [`Самостоятельное изучение направления: ${ev.selfStudyOption?.label || 'Не уточняли'}`];
+      if (ev.studyGaps.length) {
+        learningSummary.push(`Чего не хватало при самостоятельных занятиях: ${ev.studyGaps.map(item => item.label).join(', ')}`);
       }
-      if (ev.lrLikedObjs.length) learningSummary.push(`Что помогало учиться: ${ev.lrLikedObjs.map(p => p.label).join(', ')}`);
-      if (ev.lrDislikedObjs.length) learningSummary.push(`Трудности в обучении: ${ev.lrDislikedObjs.map(p => p.label).join(', ')}`);
-      if (ev.lrResultObj) learningSummary.push(`Результат обучения: ${ev.lrResultObj.label}`);
+      if (ev.recentLearning !== null) {
+        learningSummary.push(`Обучение за последние пару лет по любой теме: ${ev.recentLearning ? 'Да' : 'Нет'}`);
+      }
+      const context = ev.learningScope === 'self' ? 'Самостоятельные занятия' : 'Недавнее обучение';
+      if (ev.lrLikedObjs.length) learningSummary.push(`${context} — что помогало: ${ev.lrLikedObjs.map(p => p.label).join(', ')}`);
+      if (ev.lrDislikedObjs.length) learningSummary.push(`Недавнее обучение — трудности: ${ev.lrDislikedObjs.map(p => p.label).join(', ')}`);
+      if (ev.lrResultObj) learningSummary.push(`${context} — результат: ${ev.lrResultObj.label}`);
       const criteria = ev.utpObjs.map(u => u.title);
       if (ev.hasOtherCriterion) criteria.push(ev.utpNote ? `Другое: ${ev.utpNote}` : 'Другое');
       const consultationLines = ev.answeredConsultationQuestions.map(({ question, answer }) => `${question}\n${answer}`);
