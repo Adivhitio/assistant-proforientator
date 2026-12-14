@@ -56,7 +56,8 @@ function createCleanState() {
       ws_growth: null
     },
     learning: {
-      lr_exp: [],
+      selfStudy: null,
+      selfStudyGaps: [],
       recentLearning: null,
       lr_liked: [],
       lr_disliked: [],
@@ -270,10 +271,13 @@ function calculateDiagnosis() {
 // СБОР ДОКАЗАТЕЛЬНОЙ БАЗЫ ИЗ ОТВЕТОВ КЛИЕНТА
 // ---------------------------------------------------------------------
 function getLearningScope(learning) {
-  if (learning.lr_exp.includes('exploring')) {
-    return learning.recentLearning === true ? 'general' : null;
-  }
-  return learning.lr_exp.length ? 'direction' : null;
+  if (learning.selfStudy === 'systematic') return 'self';
+  if (learning.selfStudy && learning.recentLearning === true) return 'recent';
+  return null;
+}
+
+function getLearningLikes(scope) {
+  return scope === 'self' ? SELF_STUDY_LIKED : LEARNING_LIKED_CHIPS;
 }
 
 function extractClientEvidence() {
@@ -313,10 +317,11 @@ function extractClientEvidence() {
   const incomeObj = INCOME_RANGES.find(i => i.id === state.workstyle.ws_income);
   const growthObj = CURRENT_GROWTH_OPTIONS.find(g => g.id === state.workstyle.ws_growth);
   const learningScope = getLearningScope(state.learning);
-  const lrExpObjs = LEARNING_EXP_OPTIONS.filter(o => state.learning.lr_exp.includes(o.id));
-  const recentLearning = state.learning.lr_exp.includes('exploring') ? state.learning.recentLearning : null;
-  const lrLikedObjs = LEARNING_LIKED_CHIPS.filter(p => learningScope && state.learning.lr_liked.includes(p.id));
-  const lrDislikedObjs = LEARNING_DISLIKED_CHIPS.filter(p => learningScope && state.learning.lr_disliked.includes(p.id));
+  const { selfStudy, selfStudyGaps, recentLearning } = state.learning;
+  const selfStudyOption = SELF_STUDY_OPTIONS.find(option => option.id === selfStudy);
+  const studyGaps = SELF_STUDY_GAPS.filter(item => selfStudyGaps.includes(item.id));
+  const lrLikedObjs = getLearningLikes(learningScope).filter(p => learningScope && state.learning.lr_liked.includes(p.id));
+  const lrDislikedObjs = LEARNING_DISLIKED_CHIPS.filter(p => learningScope === 'recent' && state.learning.lr_disliked.includes(p.id));
   const lrResultObj = LEARNING_RESULT_OPTIONS.find(r => learningScope && r.id === state.learning.lr_result);
   const utpObjs = UTP_PILLARS.filter(u => state.learning.lr_utp.includes(u.id));
   const hasOtherCriterion = state.learning.lr_utp.includes('other');
@@ -341,7 +346,8 @@ function extractClientEvidence() {
     incomeObj,
     growthObj,
     learningScope,
-    lrExpObjs,
+    selfStudyOption,
+    studyGaps,
     recentLearning,
     lrLikedObjs,
     lrDislikedObjs,
