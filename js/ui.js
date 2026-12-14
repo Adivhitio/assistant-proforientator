@@ -136,7 +136,8 @@ function confirmSphereDirect(dirId) {
     state.workstyle.ws_interest = null;
     state.workstyle.ws_tech = null;
     state.workstyle.ws_motive = null;
-    state.learning.lr_exp = [];
+    state.learning.selfStudy = null;
+    state.learning.selfStudyGaps = [];
     state.learning.recentLearning = null;
     clearLearningDetails();
   }
@@ -884,7 +885,7 @@ function renderStep2() {
           const isSel = state.workstyle.ws_income === inc.id;
           return `
             <button type="button" onclick="selectWorkstyleOption('ws_income', '${inc.id}')" aria-pressed="${isSel}"
-              class="px-3 py-3 rounded-2xl border-2 text-xs sm:text-sm font-mono font-bold text-center transition-all ${
+              class="px-2 py-3 rounded-2xl border-2 text-xs sm:text-sm font-bold text-center transition-all ${inc.id === 'unknown' ? 'col-span-full' : ''} ${
                 isSel
                   ? 'border-ui-blue bg-ui-blue text-white shadow-sm'
                   : 'border-ui-border bg-ui-soft/70 hover:bg-white text-slate-800'
@@ -960,20 +961,27 @@ function clearLearningDetails() {
   state.learning.lr_result = null;
 }
 
-// Вариант «Пока только присматриваюсь» и ответы «Всё устраивало»
-// и «Ничего особенно не понравилось» исключают остальные в своей группе.
+// Например, «Всего хватало» снимает все отметки о трудностях.
 function toggleLearningChoice(selected, id, exclusiveId) {
   if (selected.includes(id)) return selected.filter(value => value !== id);
   if (id === exclusiveId) return [id];
   return [...selected.filter(value => value !== exclusiveId), id];
 }
 
-function selectLearningExp(id) {
+function selectSelfStudy(id) {
   const learning = state.learning;
+  if (learning.selfStudy === id) return;
   const previousScope = getLearningScope(learning);
-  learning.lr_exp = toggleLearningChoice(learning.lr_exp, id, 'exploring');
-  learning.recentLearning = null;
+  learning.selfStudy = id;
+  learning.selfStudyGaps = [];
+  if (id === 'systematic') learning.recentLearning = null;
   if (previousScope !== getLearningScope(learning)) clearLearningDetails();
+  renderStep3();
+}
+
+function toggleSelfStudyGap(id) {
+  const learning = state.learning;
+  learning.selfStudyGaps = toggleLearningChoice(learning.selfStudyGaps, id, 'all_good');
   renderStep3();
 }
 
@@ -1008,12 +1016,34 @@ function toggleUtpPillar(pillarId) {
   renderStep3();
 }
 
+function renderLearningChoices(options, selected, handler, positive = false) {
+  const active = positive ? 'border-ui-green bg-ui-green' : 'border-ui-blue bg-ui-blue';
+  return options.map(option => {
+    const checked = selected.includes(option.id);
+    return `
+      <button type="button" onclick="${handler}('${option.id}')" aria-pressed="${checked}"
+        class="w-full text-left rounded-2xl px-4 py-3.5 border-2 transition-all flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold ${
+          checked ? active + ' text-white shadow-sm' : 'border-ui-border bg-ui-soft/70 hover:bg-white text-slate-800'
+        }">
+        <span>${option.label}</span>
+        <span aria-hidden="true" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
+          checked ? 'border-white bg-white/20 text-white' : 'border-slate-300 bg-white'
+        }">
+          ${checked ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
+        </span>
+      </button>
+    `;
+  }).join('');
+}
+
 function renderStep3() {
   const container = document.getElementById('step3-learning-column');
   if (!container) return;
 
   const learning = state.learning;
   const scope = getLearningScope(learning);
+  const triedSelfStudy = learning.selfStudy === 'occasional' || learning.selfStudy === 'systematic';
+  const askRecent = learning.selfStudy === 'none' || learning.selfStudy === 'occasional';
 
   const expandedLearningBlocks = scope ? `
     <!-- Вопрос 3.2 (ОТДЕЛЬНАЯ карточка, строго 1 вопрос): Что особенно понравилось -->
@@ -1022,36 +1052,21 @@ function renderStep3() {
         <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.2 • Позитивный опыт</span>
         <span class="text-[11px] text-slate-400 font-semibold">Мультивыбор</span>
       </div>
-      <h3 class="text-base sm:text-lg font-extrabold text-ui-dark">Что особенно понравилось в прошлом обучении</h3>
+      <h3 class="text-base sm:text-lg font-extrabold text-ui-dark">${scope === 'self' ? 'Что помогало заниматься самостоятельно' : 'Что помогало в недавнем обучении'}</h3>
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Что вам понравилось и помогало учиться?»
+          ${scope === 'self'
+            ? '«Что помогало вам заниматься самостоятельно? Что особенно понравилось?»'
+            : '«Вспомните один из недавних примеров обучения. Что вам понравилось и помогало учиться?»'}
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2">
-        ${LEARNING_LIKED_CHIPS.map(ch => {
-          const isSel = state.learning.lr_liked.includes(ch.id);
-          return `
-            <button type="button" onclick="toggleLearningLiked('${ch.id}')"
-              class="w-full text-left rounded-2xl px-4 py-3.5 border-2 transition-all flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold ${
-                isSel
-                  ? 'border-ui-green bg-ui-green text-white shadow-sm'
-                  : 'border-ui-border bg-ui-soft/70 hover:bg-white text-slate-800'
-              }">
-              <span>${ch.label}</span>
-              <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                isSel ? 'border-white bg-white/20 text-white' : 'border-slate-300 bg-white'
-              }">
-                ${isSel ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
-              </span>
-            </button>
-          `;
-        }).join('')}
+        ${renderLearningChoices(getLearningLikes(scope), learning.lr_liked, 'toggleLearningLiked', true)}
       </div>
     </article>
 
-    <!-- Вопрос 3.3 (ОТДЕЛЬНАЯ карточка, строго 1 вопрос): Что хотелось бы поменять -->
+    ${scope === 'recent' ? `
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4 fade-in">
       <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.3 • Трудности в обучении</span>
@@ -1061,30 +1076,14 @@ function renderStep3() {
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «С какими трудностями вы столкнулись? Чего не хватало?»
+          «А что было трудно именно в этом обучении? Чего вам не хватало?»
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2">
-        ${LEARNING_DISLIKED_CHIPS.map(ch => {
-          const isSel = state.learning.lr_disliked.includes(ch.id);
-          return `
-            <button type="button" onclick="toggleLearningDisliked('${ch.id}')"
-              class="w-full text-left rounded-2xl px-4 py-3.5 border-2 transition-all flex items-center justify-between gap-3 text-xs sm:text-sm font-semibold ${
-                isSel
-                  ? 'border-ui-blue bg-ui-blue text-white shadow-sm'
-                  : 'border-ui-border bg-ui-soft/70 hover:bg-white text-slate-800'
-              }">
-              <span>${ch.label}</span>
-              <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                isSel ? 'border-white bg-white/20 text-white' : 'border-slate-300 bg-white'
-              }">
-                ${isSel ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
-              </span>
-            </button>
-          `;
-        }).join('')}
+        ${renderLearningChoices(LEARNING_DISLIKED_CHIPS, learning.lr_disliked, 'toggleLearningDisliked')}
       </div>
     </article>
+    ` : ''}
 
     <!-- Вопрос 3.4 (строго 1 вопрос): Практический результат прошлого обучения -->
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4 fade-in">
@@ -1096,7 +1095,9 @@ function renderStep3() {
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Что удалось освоить и применить на практике?»
+          ${scope === 'self'
+            ? '«Что вы уже умеете делать сами? Где удалось это попробовать?»'
+            : '«Что удалось освоить и применить на практике?»'}
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2.5">
@@ -1119,40 +1120,51 @@ function renderStep3() {
   ` : '';
 
   container.innerHTML = `
-    <!-- Вопрос 3.1. Опыт в направлении и уточнение о другом обучении -->
+    <!-- 3.1. Самостоятельное изучение выбранного направления -->
     <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.1 • Предыдущий опыт обучения</span>
-        <span class="text-xs text-slate-500">Можно выбрать несколько вариантов</span>
+        <span class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Вопрос 3.1 • Самостоятельное обучение</span>
       </div>
       <div class="speech-bubble rounded-2xl p-4 space-y-1">
         <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
         <p class="text-xs sm:text-sm text-ui-dark leading-relaxed">
-          «Вы уже пробовали что-то изучать в этом направлении? Самостоятельно, на курсах или каким-то другим способом?»
+          «Вы уже пробовали самостоятельно изучать это направление? Если да, как вы занимались?»
         </p>
       </div>
       <div class="grid grid-cols-1 gap-2.5">
-        ${LEARNING_EXP_OPTIONS.map(opt => {
-          const isSel = learning.lr_exp.includes(opt.id);
+        ${SELF_STUDY_OPTIONS.map(opt => {
+          const isSel = learning.selfStudy === opt.id;
           return `
-            <button type="button" onclick="selectLearningExp('${opt.id}')" aria-pressed="${isSel}"
+            <button type="button" onclick="selectSelfStudy('${opt.id}')" aria-pressed="${isSel}"
               class="w-full text-left rounded-2xl p-4 border-2 transition-all flex items-center justify-between gap-3 text-xs sm:text-sm font-bold ${
                 isSel
                   ? 'border-ui-blue bg-ui-blueLight/40 text-ui-dark shadow-sm'
                   : 'border-ui-border bg-ui-soft/70 hover:bg-white text-slate-700'
               }">
               <span>${opt.label}</span>
-              <span aria-hidden="true" class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${isSel ? 'bg-ui-blue border-ui-blue text-white' : 'border-slate-300 bg-white'}">
-                ${isSel ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}
-              </span>
+              ${isSel ? '<i class="fa-solid fa-circle-check text-ui-blue" aria-hidden="true"></i>' : ''}
             </button>
           `;
         }).join('')}
       </div>
-      ${learning.lr_exp.includes('exploring') ? `
+      ${triedSelfStudy ? `
         <div class="speech-bubble rounded-2xl p-4 space-y-1">
           <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
-          <p class="text-xs sm:text-sm text-ui-dark">«А если говорить об обучении в целом, проходили ли вы за последние пару лет какие-нибудь курсы или программы?»</p>
+          <p class="text-xs sm:text-sm text-ui-dark">«Вам хватало всего для самостоятельных занятий? Если нет, то чего именно?»</p>
+        </div>
+        <p class="text-xs text-slate-500">Можно отметить несколько вариантов.</p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          ${renderLearningChoices(SELF_STUDY_GAPS, learning.selfStudyGaps, 'toggleSelfStudyGap')}
+        </div>
+      ` : ''}
+    </article>
+
+    ${askRecent ? `
+      <article class="bg-white rounded-[24px] p-5 sm:p-6 border border-ui-border shadow-sm space-y-4">
+        <h3 class="text-xs font-extrabold uppercase tracking-wider text-ui-blue">Недавний опыт обучения</h3>
+        <div class="speech-bubble rounded-2xl p-4 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
+          <p class="text-xs sm:text-sm text-ui-dark">«Если вспомнить последние пару лет, вы проходили курсы, учились на работе или занимались по своему плану? Подойдёт любая тема.»</p>
         </div>
         <div class="flex gap-2">
           ${[true, false].map(answer => `
@@ -1163,8 +1175,8 @@ function renderStep3() {
             </button>
           `).join('')}
         </div>
-      ` : ''}
-    </article>
+      </article>
+    ` : ''}
 
     ${expandedLearningBlocks}
 
@@ -1899,21 +1911,25 @@ function renderStep4() {
 
   // 7. Мостик к презентации программы и УТП компании (на основе Этапа 3)
   const liked = ev.lrLikedObjs.filter(item => item.id !== 'no_positive');
-  const tips = ev.lrDislikedObjs.filter(item => item.tip).map(item => item.tip);
-  const studiedIndependently = ev.lrExpObjs.some(item => item.id === 'self_study');
-  const satisfied = ev.lrDislikedObjs.some(item => item.id === 'all_good');
+  const difficulties = [...ev.studyGaps, ...ev.lrDislikedObjs];
+  const tips = [...new Set(difficulties.filter(item => item.tip).map(item => item.tip))];
+  const studiedIndependently = ev.selfStudyOption && ev.selfStudyOption.id !== 'none';
+  const satisfied = ev.studyGaps.some(item => item.id === 'all_good');
   const learningScript = [];
   if (studiedIndependently) {
-    learningScript.push('Вы уже изучали это направление самостоятельно.');
+    learningScript.push(ev.learningScope === 'self'
+      ? 'Вы уже регулярно занимались самостоятельно.'
+      : 'Вы уже пробовали заниматься самостоятельно.');
   }
-  const hasPractice = ev.learningScope === 'direction' && ['practice', 'applied'].includes(ev.lrResultObj?.id);
+  const hasPractice = ev.learningScope === 'self' && ['practice', 'applied'].includes(ev.lrResultObj?.id);
   if (hasPractice) {
     learningScript.push('При выборе программы учтём задачи, с которыми вы уже справлялись на практике.');
   }
   if (liked.length) {
-    learningScript.push(`Вы отметили, что вам помогали такие условия, как ${liked.map(item => item.label.toLowerCase()).join(', ')}.`);
+    const context = ev.learningScope === 'self' ? 'В самостоятельных занятиях' : 'В недавнем обучении';
+    learningScript.push(`${context} вы особенно ценили ${liked.map(item => item.label.toLowerCase()).join(', ')}.`);
   }
-  if (studiedIndependently && satisfied) {
+  if (studiedIndependently && satisfied && !tips.length) {
     learningScript.push('Что вы хотели бы получить от курса в дополнение к самостоятельным занятиям?');
   } else if (tips.length) {
     learningScript.push('Давайте обсудим, что раньше вызывало трудности и как с этим можно справиться на курсе.');
