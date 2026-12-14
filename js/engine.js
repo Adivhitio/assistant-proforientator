@@ -41,8 +41,7 @@ function createCleanState() {
       triggers: [], // В порядке выбора. Первая причина — главная.
       promptsOpen: false,
       consultationAnswers: {},
-      triggerNote: '',
-      selfAttempt: 'none_systematic'
+      triggerNote: ''
     },
     experienceByDir: experienceByDir,
     experience: experienceByDir[defaultDirId] || {},
@@ -57,10 +56,12 @@ function createCleanState() {
       ws_growth: null
     },
     learning: {
-      lr_exp: 'no_recent',
-      lr_liked: ['no_positive'],
-      lr_disliked: ['all_good'],
-      lr_result: 'no_exp',
+      lr_exp: [],
+      otherLearningNote: '',
+      recentLearning: null,
+      lr_liked: [],
+      lr_disliked: [],
+      lr_result: null,
       lr_utp: [],
       utpNote: ''
     },
@@ -269,6 +270,13 @@ function calculateDiagnosis() {
 // ---------------------------------------------------------------------
 // СБОР ДОКАЗАТЕЛЬНОЙ БАЗЫ ИЗ ОТВЕТОВ КЛИЕНТА
 // ---------------------------------------------------------------------
+function getLearningScope(learning) {
+  if (learning.lr_exp.includes('exploring')) {
+    return learning.recentLearning === true ? 'general' : null;
+  }
+  return learning.lr_exp.length ? 'direction' : null;
+}
+
 function extractClientEvidence() {
   const allExperienced = [];
   const likedTasks = [];
@@ -300,16 +308,18 @@ function extractClientEvidence() {
   const sphereObj = CURRENT_SPHERES.find(s => s.id === currentSphere);
   const [primaryTriggerObj, ...additionalTriggerObjs] = triggers.map(id => CHANGE_TRIGGERS.find(t => t.id === id));
   const hasOtherTrigger = triggers.includes('other');
-  const selfAttemptObj = SELF_ATTEMPT_OPTIONS.find(a => a.id === state.context.selfAttempt) || SELF_ATTEMPT_OPTIONS[0];
   const timelineObj = TIMELINE_OPTIONS.find(t => t.id === state.workstyle.ws_timeline) || TIMELINE_OPTIONS[0];
   const selectedFears = FEAR_OPTIONS.filter(f => state.workstyle.ws_fears.includes(f.id));
   const fearObjs = selectedFears.length > 0 ? selectedFears : [FEAR_OPTIONS[4]];
   const incomeObj = INCOME_RANGES.find(i => i.id === state.workstyle.ws_income);
   const growthObj = CURRENT_GROWTH_OPTIONS.find(g => g.id === state.workstyle.ws_growth);
-  const lrExpObj = LEARNING_EXP_OPTIONS.find(l => l.id === state.learning.lr_exp) || LEARNING_EXP_OPTIONS[0];
-  const lrLikedObjs = LEARNING_LIKED_CHIPS.filter(p => state.learning.lr_liked.includes(p.id));
-  const lrDislikedObjs = LEARNING_DISLIKED_CHIPS.filter(p => state.learning.lr_disliked.includes(p.id));
-  const lrResultObj = LEARNING_RESULT_OPTIONS.find(r => r.id === state.learning.lr_result) || LEARNING_RESULT_OPTIONS[3];
+  const learningScope = getLearningScope(state.learning);
+  const lrExpObjs = LEARNING_EXP_OPTIONS.filter(o => state.learning.lr_exp.includes(o.id));
+  const otherLearningNote = state.learning.lr_exp.includes('other') ? state.learning.otherLearningNote.trim() : '';
+  const recentLearning = state.learning.lr_exp.includes('exploring') ? state.learning.recentLearning : null;
+  const lrLikedObjs = LEARNING_LIKED_CHIPS.filter(p => learningScope && state.learning.lr_liked.includes(p.id));
+  const lrDislikedObjs = LEARNING_DISLIKED_CHIPS.filter(p => learningScope && state.learning.lr_disliked.includes(p.id));
+  const lrResultObj = LEARNING_RESULT_OPTIONS.find(r => learningScope && r.id === state.learning.lr_result);
   const utpObjs = UTP_PILLARS.filter(u => state.learning.lr_utp.includes(u.id));
   const hasOtherCriterion = state.learning.lr_utp.includes('other');
 
@@ -328,12 +338,14 @@ function extractClientEvidence() {
     additionalTriggerObjs,
     triggerNote: hasOtherTrigger ? triggerNote.trim() : '',
     answeredConsultationQuestions,
-    selfAttemptObj,
     timelineObj,
     fearObjs,
     incomeObj,
     growthObj,
-    lrExpObj,
+    learningScope,
+    lrExpObjs,
+    otherLearningNote,
+    recentLearning,
     lrLikedObjs,
     lrDislikedObjs,
     lrResultObj,

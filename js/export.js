@@ -207,14 +207,16 @@ ${toolsLines}
       const triggerNoteLine = ev.triggerNote ? `Уточнение менеджера (${ev.primaryTriggerObj?.id === 'other' ? 'главная' : 'дополнительная'} причина): ${ev.triggerNote}\n` : '';
       const additionalTriggersLine = ev.additionalTriggerObjs.map(trigger => trigger.label).join(', ') || 'Не указаны';
       const fearsLine = ev.fearObjs.map(f => f.label).join('; ');
-      const hasRecentLr = ev.lrExpObj.id !== 'no_recent';
-      const likedLine = hasRecentLr && ev.lrLikedObjs.length > 0
-        ? ev.lrLikedObjs.map(p => p.label).join(', ')
-        : '—';
-      const dislikedLine = hasRecentLr && ev.lrDislikedObjs.length > 0
-        ? ev.lrDislikedObjs.map(p => p.label).join(', ')
-        : '—';
-      const resultLine = hasRecentLr ? ev.lrResultObj.label : '—';
+      const learningLines = ev.lrExpObjs.map(option =>
+        option.id === 'other' && ev.otherLearningNote ? `Другое: ${ev.otherLearningNote}` : option.label
+      );
+      const learningSummary = [`Опыт в выбранном направлении: ${learningLines.join('; ') || 'Не уточняли'}`];
+      if (ev.recentLearning !== null) {
+        learningSummary.push(`Другое обучение за последние пару лет: ${ev.recentLearning ? 'Да' : 'Нет'}`);
+      }
+      if (ev.lrLikedObjs.length) learningSummary.push(`Что помогало учиться: ${ev.lrLikedObjs.map(p => p.label).join(', ')}`);
+      if (ev.lrDislikedObjs.length) learningSummary.push(`Трудности в обучении: ${ev.lrDislikedObjs.map(p => p.label).join(', ')}`);
+      if (ev.lrResultObj) learningSummary.push(`Результат обучения: ${ev.lrResultObj.label}`);
       const criteria = ev.utpObjs.map(u => u.title);
       if (ev.hasOtherCriterion) criteria.push(ev.utpNote ? `Другое: ${ev.utpNote}` : 'Другое');
       const consultationLines = ev.answeredConsultationQuestions.map(({ question, answer }) => `${question}\n${answer}`);
@@ -230,8 +232,7 @@ ${clientLine}Направление: ${activeDirForCrm.name}
 Текущая сфера (Точка А): ${ev.sphereObj?.label || 'Не указано'}
 ${sphereNoteLine}Главная причина перемен: ${ev.primaryTriggerObj?.label || 'Не указана'}
 Дополнительные причины: ${additionalTriggersLine}
-${triggerNoteLine}Самостоятельные попытки: ${ev.selfAttemptObj.title}
-${consultationBlock}Опыт в Точке А: ${ev.allExperienced.join('; ') || 'Старт с нуля'}
+${triggerNoteLine}${consultationBlock}Опыт в Точке А: ${ev.allExperienced.join('; ') || 'Старт с нуля'}
 Берет в будущее: ${ev.likedTasks.join(', ') || 'Не отмечено'}
 Нейтрально: ${ev.neutralTasks.join(', ') || 'Не отмечено'}
 Свести к минимуму: ${ev.avoidedTasks.join(', ') || 'Не отмечено'}
@@ -240,10 +241,7 @@ ${consultationBlock}Опыт в Точке А: ${ev.allExperienced.join('; ') ||
 Горизонт цели: ${ev.timelineObj.label} | Барьеры/страхи: ${fearsLine}
 Желаемый ежемесячный доход в первые два года: ${ev.incomeObj?.label || 'Не указан'}
 Возможности роста в нынешней сфере: ${ev.growthObj?.title || 'Не обсуждались'}
-Свежий опыт обучения: ${ev.lrExpObj.label}
-Что понравилось в обучении: ${likedLine}
-Что хотелось бы поменять: ${dislikedLine}
-Практический результат обучения: ${resultLine}
+${learningSummary.join('\n')}
 Критерии выбора обучения: ${criteria.join('; ') || 'Не указаны'}`;
 
       copyTextSafe(crmText, 'Сводка консультации скопирована для вставки в CRM!');
