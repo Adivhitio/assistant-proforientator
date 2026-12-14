@@ -207,9 +207,7 @@ ${toolsLines}
       const triggerNoteLine = ev.triggerNote ? `Уточнение менеджера (${ev.primaryTriggerObj?.id === 'other' ? 'главная' : 'дополнительная'} причина): ${ev.triggerNote}\n` : '';
       const additionalTriggersLine = ev.additionalTriggerObjs.map(trigger => trigger.label).join(', ') || 'Не указаны';
       const fearsLine = ev.fearObjs.map(f => f.label).join('; ');
-      const learningLines = ev.lrExpObjs.map(option =>
-        option.id === 'other' && ev.otherLearningNote ? `Другое: ${ev.otherLearningNote}` : option.label
-      );
+      const learningLines = ev.lrExpObjs.map(option => option.label);
       const learningSummary = [`Опыт в выбранном направлении: ${learningLines.join('; ') || 'Не уточняли'}`];
       if (ev.recentLearning !== null) {
         learningSummary.push(`Другое обучение за последние пару лет: ${ev.recentLearning ? 'Да' : 'Нет'}`);

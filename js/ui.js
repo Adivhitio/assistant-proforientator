@@ -137,7 +137,6 @@ function confirmSphereDirect(dirId) {
     state.workstyle.ws_tech = null;
     state.workstyle.ws_motive = null;
     state.learning.lr_exp = [];
-    state.learning.otherLearningNote = '';
     state.learning.recentLearning = null;
     clearLearningDetails();
   }
@@ -974,7 +973,6 @@ function selectLearningExp(id) {
   const previousScope = getLearningScope(learning);
   learning.lr_exp = toggleLearningChoice(learning.lr_exp, id, 'exploring');
   learning.recentLearning = null;
-  if (!learning.lr_exp.includes('other')) learning.otherLearningNote = '';
   if (previousScope !== getLearningScope(learning)) clearLearningDetails();
   renderStep3();
 }
@@ -1151,13 +1149,6 @@ function renderStep3() {
           `;
         }).join('')}
       </div>
-      ${learning.lr_exp.includes('other') ? `
-        <label class="block text-sm font-semibold text-ui-dark">Как ещё изучали направление?
-          <span class="text-xs font-normal text-slate-500">(необязательно, для менеджера и CRM)</span>
-          <textarea rows="2" oninput="state.learning.otherLearningNote = this.value"
-            class="mt-1 block w-full rounded-xl border border-ui-border px-3 py-2 font-normal">${escapeHtml(learning.otherLearningNote)}</textarea>
-        </label>
-      ` : ''}
       ${learning.lr_exp.includes('exploring') ? `
         <div class="speech-bubble rounded-2xl p-4 space-y-1">
           <div class="text-[11px] font-bold uppercase tracking-wider text-ui-blue">💬 Говорит менеджер</div>
@@ -1467,7 +1458,7 @@ function renderStep4() {
           В новой профессии вам важно, чтобы был <b>${ev.commOpt.clientNote}</b> и главный приоритет — <b>«${ev.motiveOpt.motiveShort.toLowerCase()}»</b>, а выйти на новый уровень вы хотели бы <b>${ev.timelineObj.recapPhrase}</b>. Всё верно?»
         </p>
       </div>
-      ${ev.sphereNote || ev.triggerNote || ev.answeredConsultationQuestions.length || ev.otherLearningNote || ev.utpNote ? `
+      ${ev.sphereNote || ev.triggerNote || ev.answeredConsultationQuestions.length || ev.utpNote ? `
         <div class="rounded-2xl border border-ui-border bg-ui-soft p-4 text-sm text-ui-dark space-y-1">
           <p class="font-bold">Заметки менеджера</p>
           ${ev.sphereNote ? `<p><b>Сфера или должность</b> — ${escapeHtml(ev.sphereNote)}</p>` : ''}
@@ -1475,7 +1466,6 @@ function renderStep4() {
           ${ev.answeredConsultationQuestions.map(({ question, answer }) => `
             <p><b>${question}</b><span class="block whitespace-pre-wrap break-words">${escapeHtml(answer)}</span></p>
           `).join('')}
-          ${ev.otherLearningNote ? `<p class="whitespace-pre-wrap break-words"><b>Другой опыт обучения</b> — ${escapeHtml(ev.otherLearningNote)}</p>` : ''}
           ${ev.utpNote ? `<p class="whitespace-pre-wrap break-words"><b>Другой критерий выбора обучения</b> — ${escapeHtml(ev.utpNote)}</p>` : ''}
         </div>
       ` : ''}

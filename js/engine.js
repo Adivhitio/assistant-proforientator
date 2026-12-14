@@ -57,7 +57,6 @@ function createCleanState() {
     },
     learning: {
       lr_exp: [],
-      otherLearningNote: '',
       recentLearning: null,
       lr_liked: [],
       lr_disliked: [],
@@ -315,7 +314,6 @@ function extractClientEvidence() {
   const growthObj = CURRENT_GROWTH_OPTIONS.find(g => g.id === state.workstyle.ws_growth);
   const learningScope = getLearningScope(state.learning);
   const lrExpObjs = LEARNING_EXP_OPTIONS.filter(o => state.learning.lr_exp.includes(o.id));
-  const otherLearningNote = state.learning.lr_exp.includes('other') ? state.learning.otherLearningNote.trim() : '';
   const recentLearning = state.learning.lr_exp.includes('exploring') ? state.learning.recentLearning : null;
   const lrLikedObjs = LEARNING_LIKED_CHIPS.filter(p => learningScope && state.learning.lr_liked.includes(p.id));
   const lrDislikedObjs = LEARNING_DISLIKED_CHIPS.filter(p => learningScope && state.learning.lr_disliked.includes(p.id));
@@ -344,7 +342,6 @@ function extractClientEvidence() {
     growthObj,
     learningScope,
     lrExpObjs,
-    otherLearningNote,
     recentLearning,
     lrLikedObjs,
     lrDislikedObjs,
